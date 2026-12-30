@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         model.onChange = { [weak self] in self?.refresh() }
         model.start()
+        _ = UpdateService.shared // starts scheduled update checks
         if model.isFirstLaunch { show(.test) }
     }
 
@@ -83,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if model.loginError != nil { show(.settings) }
         })
         menu.addItem(ActionItem("Settings…", key: ",") { [weak self] in self?.show(.settings) })
+        menu.addItem(ActionItem("Check for Updates…") { UpdateService.shared.checkForUpdates() })
         menu.addItem(.separator())
         menu.addItem(ActionItem("Quit WhatsMySpeed", key: "q") { NSApp.terminate(nil) })
     }

@@ -187,6 +187,7 @@ struct HistoryView: View {
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @State private var checksForUpdates = UpdateService.shared.automaticallyChecks
     @State private var connections: [(id: String, name: String)] = [("", "All Connections")]
 
     var body: some View {
@@ -219,6 +220,8 @@ struct SettingsView: View {
                 if let error = model.loginError {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
+                Toggle("Check for updates automatically", isOn: $checksForUpdates)
+                    .onChange(of: checksForUpdates) { UpdateService.shared.automaticallyChecks = checksForUpdates }
             }
         }
         .formStyle(.grouped)
@@ -252,7 +255,7 @@ struct AboutView: View {
                 .frame(maxWidth: 340)
                 .padding(.top, 8)
             Link("Original project on GitHub", destination: URL(string: "https://github.com/theshubh77/WhatsMySpeed")!)
-            Text("Usage history stays on this Mac. The app only contacts a server, speed.cloudflare.com, when you run a speed test.")
+            Text("Usage history stays on this Mac. The app contacts speed.cloudflare.com when you run a speed test, and GitHub to check for updates.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
