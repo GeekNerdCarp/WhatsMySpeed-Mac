@@ -1,0 +1,135 @@
+import AppKit
+import ServiceManagement
+import WhatsMySpeedCore
+
+enum Tab: Hashable { case test, history, settings, about }
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var config: Config { didSet { if config != oldValue { configChanged(from: oldValue) } } }
+    @Published private(set) var speed = SpeedSample()
+    @Published private(set) var history: HistoryData
+    @Published private(set) var progress: TestProgress?
+    @Published private(set) var testError: String?
+    @Published private(set) var isTesting = false
+    @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var loginError: String?
+    @Published var tab = Tab.test
+
+    /// Called whenever the menu bar meter needs redrawing.
+    var onChange: () -> Void = {}
+    let isFirstLaunch: Bool
+
+    private let configURL: URL
+    private let store: HistoryStore
+    private let monitor = NetworkMonitor()
+    private var timer: Timer?
+    private var testTask: Task<Void, Never>?
+
+    init() {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WhatsMySpeed")
+        configURL = folder.appendingPathComponent("config.json")
+        isFirstLaunch = !FileManager.default.fileExists(atPath: configURL.path)
+        config = Config.load(from: configURL)
+        store = HistoryStore(url: folder.appendingPathComponent("history.json"))
+        history = store.data
+        monitor.target = config.networkAdapter
+        if isFirstLaunch { saveConfig() }
+    }
+
+    func start() {
+        tick()
+        restartTimer()
+    }
+
+    private func restartTimer() {
+        timer?.invalidate()
+        let timer = Timer(timeInterval: Double(config.sampleRateSec), repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        timer.tolerance = 0.1
+        // .common keeps the meter moving while a menu is open.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func tick() {
+        speed = monitor.sample()
+        if config.historyEnabled {
+            store.record(speed)
+            store.flushIfDue()
+            history = store.data
+        }
+        onChange()
+    }
+
+    private func configChanged(from old: Config) {
+        saveConfig()
+        if config.networkAdapter != old.networkAdapter {
+            monitor.target = config.networkAdapter
+            speed = monitor.sample()
+        }
+        if config.sampleRateSec != old.sampleRateSec { restartTimer() }
+        onChange()
+    }
+
+    private func saveConfig() {
+        do { try config.save(to: configURL) } catch {
+            NSLog("WhatsMySpeed: could not save settings: \(error.localizedDescription)")
+        }
+    }
+
+    func format(_ bytesPerSec: Double) -> FormattedSpeed {
+        formatSpeed(bytesPerSec, unit: config.speedUnit, scale: config.speedScale, decimals: config.speedDecimals)
+    }
+
+    // MARK: Speed test
+
+    func startTest() {
+        guard !isTesting else { return }
+        isTesting = true
+        testError = nil
+        progress = TestProgress()
+        testTask = Task {
+            do {
+                let result = try await SpeedTest().run { update in
+                    Task { @MainActor in if self.isTesting { self.progress = update } }
+                }
+                progress = result
+                store.record(TestRun(date: Date(), pingMs: result.pingMs ?? 0, jitterMs: result.jitterMs ?? 0,
+                                     downloadMbps: result.downloadMbps ?? 0, uploadMbps: result.uploadMbps ?? 0,
+                                     server: result.server))
+                history = store.data
+            } catch {
+                progress = nil
+                if !Task.isCancelled { testError = error.localizedDescription }
+            }
+            isTesting = false
+        }
+    }
+
+    func cancelTest() { testTask?.cancel() }
+
+    // MARK: History and login item
+
+    func clearHistory() {
+        store.clear()
+        history = store.data
+    }
+
+    func flush() { store.flush() }
+
+    func setOpensAtLogin(_ enabled: Bool) {
+        do {
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = SMAppService.mainApp.status == .requiresApproval
+                ? "Allow WhatsMySpeed in System Settings > General > Login Items." : nil
+        } catch {
+            loginError = error.localizedDescription
+        }
+        refreshLoginStatus()
+    }
+
+    func refreshLoginStatus() { opensAtLogin = SMAppService.mainApp.status == .enabled }
+}

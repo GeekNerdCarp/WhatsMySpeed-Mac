@@ -1,0 +1,173 @@
+import AppKit
+import SwiftUI
+import WhatsMySpeedCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let model = AppModel()
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let speedLine = NSMenuItem()
+    private let todayLine = NSMenuItem()
+    private var window: NSWindow?
+    private var activity: NSObjectProtocol?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Without this, App Nap slows the timer and the meter falls behind.
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                         reason: "Live network speed")
+        NSApp.mainMenu = makeMainMenu()
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        statusItem.menu = menu
+        model.onChange = { [weak self] in self?.refresh() }
+        model.start()
+        if model.isFirstLaunch { show(.test) }
+    }
+
+    /// Opening the app again shows its window, as there is no Dock icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        show(model.tab)
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { model.flush() }
+
+    // MARK: Menu bar
+
+    private func refresh() {
+        let down = model.format(model.speed.downloadBps), up = model.format(model.speed.uploadBps)
+        let image = meterImage(config: model.config, download: down, upload: up)
+            ?? NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: nil)
+        let summary = "Download \(down.text), upload \(up.text)"
+        statusItem.button?.image = image
+        statusItem.button?.setAccessibilityLabel(summary)
+        statusItem.button?.toolTip = "\(summary)\n\(connectionName)"
+        let today = model.history.today()
+        speedLine.title = "↓ \(down.text)   ↑ \(up.text)"
+        todayLine.title = "Today: ↓ \(formatBytes(today.downloadBytes).text)   ↑ \(formatBytes(today.uploadBytes).text)"
+        window?.appearance = model.config.theme.appearance
+    }
+
+    private var connectionName: String {
+        model.config.networkAdapter.isEmpty ? "All connections" : model.config.networkAdapterName
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        model.refreshLoginStatus()
+        let config = model.config
+        speedLine.isEnabled = false
+        todayLine.isEnabled = false
+        todayLine.isHidden = !config.historyEnabled
+        menu.addItem(speedLine)
+        menu.addItem(todayLine)
+        menu.addItem(.separator())
+        menu.addItem(ActionItem("Speed Test…") { [weak self] in self?.show(.test) })
+        menu.addItem(ActionItem("Usage History…") { [weak self] in self?.show(.history) })
+        menu.addItem(.separator())
+        addChoices("Show", \.displayMode, to: menu)
+        addChoices("Layout", \.layout, to: menu)
+        addChoices("Labels", \.labelStyle, to: menu)
+        addChoices("Unit", \.speedUnit, to: menu)
+        addSubmenu("Refresh", to: menu, items: Config.sampleRates.map { rate in
+            ActionItem(rateTitle(rate), checked: rate == config.sampleRateSec) { [model] in
+                model.config.sampleRateSec = rate
+            }
+        })
+        addSubmenu("Connection", to: menu, items: connectionItems())
+        menu.addItem(.separator())
+        menu.addItem(ActionItem("Open at Login", checked: model.opensAtLogin) { [weak self] in
+            guard let self else { return }
+            model.setOpensAtLogin(!model.opensAtLogin)
+            if model.loginError != nil { show(.settings) }
+        })
+        menu.addItem(ActionItem("Settings…", key: ",") { [weak self] in self?.show(.settings) })
+        menu.addItem(.separator())
+        menu.addItem(ActionItem("Quit WhatsMySpeed", key: "q") { NSApp.terminate(nil) })
+    }
+
+    private func connectionItems() -> [NSMenuItem] {
+        let selected = model.config.networkAdapter
+        return connectionChoices(selected: selected, savedName: model.config.networkAdapterName).map { id, name in
+            ActionItem(name, checked: id == selected) { [model] in model.selectAdapter(id, name: name) }
+        }
+    }
+
+    private func addChoices<T: Named>(_ title: String, _ path: WritableKeyPath<Config, T>, to menu: NSMenu) {
+        addSubmenu(title, to: menu, items: T.allCases.map { choice in
+            ActionItem(choice.title, checked: model.config[keyPath: path] == choice) { [model] in
+                model.config[keyPath: path] = choice
+            }
+        })
+    }
+
+    private func addSubmenu(_ title: String, to menu: NSMenu, items: [NSMenuItem]) {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        parent.submenu = NSMenu()
+        items.forEach { parent.submenu!.addItem($0) }
+        menu.addItem(parent)
+    }
+
+    // MARK: Window
+
+    private func show(_ tab: Tab) {
+        model.tab = tab
+        if window == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model)))
+            window.title = "WhatsMySpeed"
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.appearance = model.config.theme.appearance
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Never shown for a menu bar app, but it provides the standard shortcuts.
+    private func makeMainMenu() -> NSMenu {
+        let items = NSMenu()
+        items.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        items.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        items.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let main = NSMenu()
+        let parent = NSMenuItem()
+        parent.submenu = items
+        main.addItem(parent)
+        return main
+    }
+}
+
+/// Connections to offer, keeping a saved one that is currently disconnected.
+func connectionChoices(selected: String, savedName: String) -> [(id: String, name: String)] {
+    var choices = [(id: "", name: "All Connections")]
+    choices += listAdapters().map { ($0.id, "\($0.name) (\($0.id))") }
+    if !choices.contains(where: { $0.id == selected }) { choices.append((selected, savedName)) }
+    return choices
+}
+
+extension AppModel {
+    func selectAdapter(_ id: String, name: String) {
+        var updated = config
+        updated.networkAdapter = id
+        updated.networkAdapterName = id.isEmpty ? "" : name
+        config = updated
+    }
+}
+
+private final class ActionItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(_ title: String, key: String = "", checked: Bool = false, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: key)
+        target = self
+        state = checked ? .on : .off
+    }
+
+    @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+
+    @objc private func run() { handler() }
+}

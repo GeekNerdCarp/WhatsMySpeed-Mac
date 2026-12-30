@@ -1,0 +1,159 @@
+import XCTest
+@testable import WhatsMySpeedCore
+
+final class CoreTests: XCTestCase {
+    private func temporaryFile() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "/data.json")
+    }
+
+    // Expected values come from the Windows app's network_test.go.
+    func testFormatMatchesWindowsApp() {
+        XCTAssertEqual(formatSpeed(0).text, "0 B/s")
+        XCTAssertEqual(formatSpeed(-5).text, "0 B/s")
+        XCTAssertEqual(formatSpeed(.nan).text, "0 B/s")
+        XCTAssertEqual(formatSpeed(.infinity).text, "0 B/s")
+        XCTAssertEqual(formatSpeed(512).text, "512 B/s")
+        XCTAssertEqual(formatSpeed(1023.9).text, "1.00 KB/s")
+        XCTAssertEqual(formatSpeed(1024).text, "1.00 KB/s")
+        XCTAssertEqual(formatSpeed(10240).text, "10.0 KB/s")
+        XCTAssertEqual(formatSpeed(100, unit: .bits).text, "800 bps")
+        XCTAssertEqual(formatSpeed(125, unit: .bits).text, "1.00 Kbps")
+        XCTAssertEqual(formatSpeed(125_000_000, unit: .bits).text, "1.00 Gbps")
+        XCTAssertEqual(formatBytes(3 << 40).text, "3.00 TB")
+    }
+
+    func testLockedScaleAndDecimals() {
+        XCTAssertEqual(formatSpeed(512 * 1024, scale: .mb).text, "0.50 MB/s")
+        XCTAssertEqual(formatSpeed(1536, scale: .auto, decimals: .one).text, "1.5 KB/s")
+        XCTAssertEqual(formatSpeed(0, scale: .kb, decimals: .zero).text, "0 KB/s")
+    }
+
+    func testMonitorDeltasResetsAndSleep() {
+        var time = 100.0
+        var counters = ["en0": Counters(received: 5_000_000_000, sent: 1000)]
+        let monitor = NetworkMonitor(read: { _ in counters }, now: { time })
+        XCTAssertEqual(monitor.sample().downloadBps, 0, "first reading is only a baseline")
+
+        time += 2
+        counters["en0"] = Counters(received: 5_000_002_000, sent: 2000)
+        counters["en1"] = Counters(received: 999_999, sent: 999_999)
+        var sample = monitor.sample()
+        XCTAssertEqual(sample.downloadBps, 1000, "a new interface must not add a spike")
+        XCTAssertEqual(sample.uploadBps, 500)
+
+        time += 1
+        counters = ["en0": Counters(received: 10, sent: 10)]
+        XCTAssertEqual(monitor.sample().downloadBytes, 0, "a reset counter must not add a spike")
+
+        time += 3600
+        counters["en0"] = Counters(received: 50_000, sent: 50_000)
+        XCTAssertEqual(monitor.sample().downloadBytes, 0, "waking from sleep must not add a spike")
+
+        time += 1
+        counters["en0"] = Counters(received: 50_100, sent: 50_000)
+        sample = monitor.sample()
+        XCTAssertEqual(sample.downloadBytes, 100)
+    }
+
+    func testConfigSaveAndReloadEveryField() throws {
+        let url = temporaryFile()
+        var config = Config()
+        config.displayMode = .download
+        config.speedUnit = .bits
+        config.speedScale = .mb
+        config.speedDecimals = .two
+        config.sampleRateSec = 5
+        config.networkAdapter = "en7"
+        config.networkAdapterName = "USB LAN"
+        config.labelStyle = .words
+        config.layout = .compact
+        config.theme = .dark
+        config.widgetColor = .rose
+        config.historyEnabled = false
+        for child in Mirror(reflecting: config).children {
+            let original = Mirror(reflecting: Config()).children.first { $0.label == child.label }!
+            XCTAssertNotEqual("\(child.value)", "\(original.value)", "\(child.label!) is not exercised")
+        }
+        try config.save(to: url)
+        XCTAssertEqual(Config.load(from: url), config)
+    }
+
+    func testConfigKeepsGoodFieldsWhenOthersAreBad() throws {
+        let json = #"{"speed_unit":"bits","layout":"nonsense","sample_rate_sec":99}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        XCTAssertEqual(config.speedUnit, .bits)
+        XCTAssertEqual(config.layout, .stackedUp)
+        XCTAssertEqual(config.sampleRateSec, 1)
+    }
+
+    func testHistoryAggregatesLimitsAndReloads() {
+        let url = temporaryFile()
+        let store = HistoryStore(url: url)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let sample = SpeedSample(downloadBps: 10, uploadBps: 5, downloadBytes: 10, uploadBytes: 5)
+        for hour in 0..<100 {
+            store.record(sample, at: start.addingTimeInterval(Double(hour) * 3600))
+        }
+        let end = start.addingTimeInterval(99 * 3600)
+        store.record(sample, at: end)
+        store.record(TestRun(date: end, pingMs: 9, jitterMs: 1, downloadMbps: 100, uploadMbps: 50, server: "X"))
+
+        XCTAssertEqual(store.data.hours.count, 72)
+        XCTAssertEqual(store.data.hours[0].downloadBytes, 20)
+        XCTAssertEqual(store.data.days.map(\.downloadBytes).reduce(0, +), 1010)
+        XCTAssertGreaterThan(store.data.hours[0].start, store.data.hours[1].start)
+        XCTAssertEqual(HistoryStore(url: url).data, store.data)
+
+        store.clear()
+        XCTAssertEqual(HistoryStore(url: url).data, HistoryData())
+    }
+
+    func testUnreadableHistoryIsKept() throws {
+        let url = temporaryFile()
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("broken".utf8).write(to: url)
+        XCTAssertEqual(HistoryStore(url: url).data, HistoryData())
+        let kept = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(try String(contentsOf: kept[0], encoding: .utf8), "broken")
+    }
+
+    func testThroughputIgnoresWarmup() {
+        var meter = ThroughputMeter(duration: 8, warmup: 2)
+        var bytes: Int64 = 0
+        for tick in 1...80 {
+            bytes += tick <= 20 ? 10_000 : 1_250_000 // 100 Mbps once warmed up
+            _ = meter.tick(elapsed: Double(tick) * 0.1, bytes: bytes)
+        }
+        XCTAssertEqual(meter.average, 100, accuracy: 0.5)
+    }
+
+    func testPingStatistics() {
+        XCTAssertEqual(median([3, 1, 2]), 2)
+        XCTAssertEqual(median([4, 1, 2, 3]), 2.5)
+        XCTAssertEqual(jitter([10, 12, 9]), 2.5)
+    }
+
+    func testServerTimeIsReadFromHeader() {
+        let header = #"cfSpeedEdge;dur=4, cfSpeedWorker;dur=71.5, cfL4;desc="?proto=TCP&rtt=31722&dur=9""#
+        XCTAssertEqual(serverProcessingMs(header), 75.5)
+        XCTAssertEqual(serverProcessingMs(""), 0)
+    }
+
+    /// Uses real bandwidth, so it only runs when asked: LIVE_SPEED_TEST=1 swift test
+    func testLiveSpeedTest() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_SPEED_TEST"] == "1")
+        let result = try await SpeedTest().run { _ in }
+        print("LIVE", result)
+        XCTAssertGreaterThan(result.downloadMbps ?? 0, 0)
+        XCTAssertGreaterThan(result.uploadMbps ?? 0, 0)
+    }
+
+    func testAutomaticModeSkipsLoopbackAndVPN() throws {
+        let counters = readCounters(target: "")
+        try XCTSkipIf(counters.isEmpty, "no active connection")
+        XCTAssertNil(counters["lo0"])
+        XCTAssertTrue(counters.keys.allSatisfy { !$0.hasPrefix("utun") })
+    }
+}

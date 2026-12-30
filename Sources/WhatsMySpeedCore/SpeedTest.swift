@@ -1,0 +1,332 @@
+import Foundation
+
+public enum TestPhase: Equatable { case ping, download, upload, done }
+
+public struct TestProgress {
+    public var phase = TestPhase.ping
+    /// Progress through the current phase, 0...1.
+    public var fraction = 0.0
+    public var pingMs: Double?
+    public var jitterMs: Double?
+    public var downloadMbps: Double?
+    public var uploadMbps: Double?
+    public var server = "Cloudflare"
+    public init() {}
+}
+
+public struct SpeedTestError: LocalizedError {
+    public var message: String
+    public var errorDescription: String? { message }
+}
+
+/// Speed test against speed.cloudflare.com. URLSession applies the Mac's proxy settings.
+public struct SpeedTest {
+    public var phaseSeconds = 8.0
+    public var warmupSeconds = 2.0
+    public var gapSeconds = 1.5
+    static let base = "https://speed.cloudflare.com"
+    static let pingCount = 8
+    static let streams = 4
+
+    public init() {}
+
+    public func run(onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
+        var progress = TestProgress()
+        onProgress(progress)
+
+        try await measurePing { ping, jitter, server, fraction in
+            progress.pingMs = ping
+            progress.jitterMs = jitter
+            progress.server = server
+            progress.fraction = fraction
+            onProgress(progress)
+        }
+        try await pause()
+
+        progress.phase = .download
+        progress.fraction = 0
+        progress.downloadMbps = try await measure(upload: false) { fraction, mbps in
+            progress.fraction = fraction
+            progress.downloadMbps = mbps
+            onProgress(progress)
+        }
+        onProgress(progress)
+        try await pause()
+
+        progress.phase = .upload
+        progress.fraction = 0
+        progress.uploadMbps = try await measure(upload: true) { fraction, mbps in
+            progress.fraction = fraction
+            progress.uploadMbps = mbps
+            onProgress(progress)
+        }
+        progress.phase = .done
+        progress.fraction = 1
+        onProgress(progress)
+        return progress
+    }
+
+    private func pause() async throws {
+        try await Task.sleep(nanoseconds: UInt64(gapSeconds * 1e9))
+    }
+
+    private func measurePing(_ update: (Double, Double, String, Double) -> Void) async throws {
+        let session = URLSession(configuration: Self.sessionConfiguration)
+        defer { session.invalidateAndCancel() }
+        let url = URL(string: Self.base + "/__down?bytes=0")!
+        var server = "Cloudflare"
+        var samples: [Double] = []
+        var coldRetries = 0
+        var warmedUp = false
+
+        while samples.count < Self.pingCount {
+            let timing = TimingDelegate()
+            let started = Date()
+            let (_, response) = try await session.data(from: url, delegate: timing)
+            let total = Date().timeIntervalSince(started)
+            let http = response as? HTTPURLResponse
+            if let status = http?.statusCode, status >= 400 {
+                throw SpeedTestError(message: "The speed test server replied with HTTP \(status).")
+            }
+            // The first request pays for DNS, TCP and TLS, so it is not a latency sample.
+            if !warmedUp {
+                warmedUp = true
+                if let pop = http?.value(forHTTPHeaderField: "CF-RAY")?.split(separator: "-").last {
+                    server = "Cloudflare (\(pop))"
+                }
+                continue
+            }
+            if !timing.reused && coldRetries < 2 {
+                coldRetries += 1
+                continue
+            }
+            let serverMs = serverProcessingMs(http?.value(forHTTPHeaderField: "Server-Timing") ?? "")
+            samples.append(max(0, (timing.duration ?? total) * 1000 - serverMs))
+            update(median(samples), jitter(samples), server, Double(samples.count) / Double(Self.pingCount))
+        }
+    }
+
+    private func measure(upload: Bool, _ update: (Double, Double) -> Void) async throws -> Double {
+        let counter = ByteCounter()
+        var workers: [StreamWorker] = []
+        defer { workers.forEach { $0.stop() } }
+        func addStreams(_ count: Int, stagger: Double) {
+            for i in 0..<count {
+                let worker = StreamWorker(upload: upload, counter: counter)
+                workers.append(worker)
+                worker.start(after: Double(i) * stagger)
+            }
+        }
+        addStreams(Self.streams, stagger: 0.04)
+
+        var meter = ThroughputMeter(duration: phaseSeconds, warmup: warmupSeconds)
+        let start = DispatchTime.now().uptimeNanoseconds
+        while true {
+            try await Task.sleep(nanoseconds: 150_000_000)
+            let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+            let bytes = counter.value
+            let shown = meter.tick(elapsed: elapsed, bytes: bytes)
+            if elapsed >= phaseSeconds { break }
+            update(elapsed / phaseSeconds, shown)
+
+            if workers.allSatisfy({ $0.failure != nil }) {
+                throw SpeedTestError(message: workers.compactMap(\.failure).first ?? "The connection failed.")
+            }
+            // Fast links need more parallel connections to fill.
+            if workers.count == Self.streams && elapsed >= 0.5 && shown >= 400 {
+                addStreams(4, stagger: 0)
+            } else if workers.count == Self.streams + 4 && elapsed >= 0.9 && shown >= 2000 {
+                addStreams(4, stagger: 0)
+            }
+        }
+        guard counter.value > 0 else {
+            throw SpeedTestError(message: upload ? "No data could be uploaded." : "No data was downloaded.")
+        }
+        return meter.average
+    }
+
+    static var sessionConfiguration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 15
+        configuration.httpAdditionalHeaders = ["User-Agent": "WhatsMySpeed-macOS", "Accept-Encoding": "identity"]
+        return configuration
+    }
+}
+
+func median(_ values: [Double]) -> Double {
+    guard !values.isEmpty else { return 0 }
+    let sorted = values.sorted()
+    let middle = sorted.count / 2
+    return sorted.count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/// Time Cloudflare spent producing the reply, which would otherwise be counted as latency.
+/// Parses headers such as "cfSpeedEdge;dur=4, cfSpeedWorker;dur=71, cfL4;desc=...".
+func serverProcessingMs(_ header: String) -> Double {
+    header.split(separator: ",").reduce(0) { total, entry in
+        let parts = entry.split(separator: ";")
+        guard let duration = parts.dropFirst().first(where: { $0.hasPrefix("dur=") }) else { return total }
+        return total + (Double(duration.dropFirst(4)) ?? 0)
+    }
+}
+
+/// Mean difference between consecutive samples.
+func jitter(_ values: [Double]) -> Double {
+    guard values.count > 1 else { return 0 }
+    return zip(values, values.dropFirst()).map { abs($1 - $0) }.reduce(0, +) / Double(values.count - 1)
+}
+
+/// Averages throughput after the warm-up, with a smoothed value for live display.
+struct ThroughputMeter {
+    let duration: Double
+    let warmup: Double
+    private(set) var average = 0.0
+    private var smoothed = 0.0
+    private var lastElapsed = 0.0
+    private var lastBytes: Int64 = 0
+    private var warm: (elapsed: Double, bytes: Int64)?
+
+    init(duration: Double, warmup: Double) {
+        self.duration = duration
+        self.warmup = warmup
+    }
+
+    mutating func tick(elapsed: Double, bytes: Int64) -> Double {
+        let step = elapsed - lastElapsed
+        if step > 0.01 {
+            let instant = Double(bytes - lastBytes) * 8 / 1e6 / step
+            smoothed = smoothed == 0 ? instant : 0.25 * instant + 0.75 * smoothed
+            lastElapsed = elapsed
+            lastBytes = bytes
+        }
+        if warm == nil && elapsed >= warmup { warm = (elapsed, bytes) }
+        let settle = min(0.5, max(0.1, (duration - warmup) * 0.4))
+        if let warm, elapsed - warm.elapsed >= settle {
+            average = Double(bytes - warm.bytes) * 8 / 1e6 / (elapsed - warm.elapsed)
+        } else if elapsed > 0 {
+            average = Double(bytes) * 8 / 1e6 / elapsed
+        }
+        return elapsed < warmup ? smoothed : 0.2 * smoothed + 0.8 * average
+    }
+}
+
+private final class ByteCounter {
+    private let lock = NSLock()
+    private var total: Int64 = 0
+    var value: Int64 { lock.withLock { total } }
+    func add(_ count: Int64) { lock.withLock { total += count } }
+}
+
+private final class TimingDelegate: NSObject, URLSessionTaskDelegate {
+    private let lock = NSLock()
+    private var metrics: URLSessionTaskTransactionMetrics?
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        lock.withLock { self.metrics = metrics.transactionMetrics.last }
+    }
+
+    var reused: Bool { lock.withLock { metrics?.isReusedConnection ?? true } }
+    var duration: Double? {
+        lock.withLock {
+            guard let start = metrics?.requestStartDate, let end = metrics?.responseEndDate else { return nil }
+            return end.timeIntervalSince(start)
+        }
+    }
+}
+
+/// One connection that transfers data back to back until stopped. Each worker has its
+/// own session, otherwise HTTP/2 would put every stream on a single connection.
+private final class StreamWorker: NSObject, URLSessionDataDelegate {
+    private static let uploadBody: Data = {
+        // Incompressible, so nothing on the path can inflate the result.
+        var generator = SystemRandomNumberGenerator()
+        let block = Data((0..<8192).flatMap { _ in withUnsafeBytes(of: generator.next() as UInt64) { Array($0) } })
+        var body = Data(capacity: 24_000_000)
+        while body.count < 24_000_000 { body.append(block) }
+        return body
+    }()
+
+    private let upload: Bool
+    private let counter: ByteCounter
+    private let queue: OperationQueue
+    private var session: URLSession!
+    private let lock = NSLock()
+    private var stopped = false
+    private var failureMessage: String?
+    private var status = 0
+    private var rateRetries = 0
+    private var errorRetries = 0
+
+    var failure: String? { lock.withLock { failureMessage } }
+
+    init(upload: Bool, counter: ByteCounter) {
+        self.upload = upload
+        self.counter = counter
+        queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        super.init()
+        session = URLSession(configuration: SpeedTest.sessionConfiguration, delegate: self, delegateQueue: queue)
+    }
+
+    func start(after delay: Double) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            // Held across creation so stop() cannot invalidate the session in between.
+            lock.withLock {
+                guard !stopped else { return }
+                if upload {
+                    var request = URLRequest(url: URL(string: SpeedTest.base + "/__up")!)
+                    request.httpMethod = "POST"
+                    request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+                    session.uploadTask(with: request, from: Self.uploadBody).resume()
+                } else {
+                    session.dataTask(with: URL(string: SpeedTest.base + "/__down?bytes=75000000")!).resume()
+                }
+            }
+        }
+    }
+
+    func stop() {
+        lock.withLock {
+            stopped = true
+            session.invalidateAndCancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if !upload && status < 400 { counter.add(Int64(data.count)) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        counter.add(bytesSent)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let finishedStatus = status
+        status = 0
+        if let error {
+            errorRetries += 1
+            errorRetries <= 2 ? start(after: 0.05) : fail(error.localizedDescription)
+        } else if finishedStatus == 429 || finishedStatus == 503 {
+            rateRetries += 1
+            rateRetries <= 2
+                ? start(after: Double(rateRetries) * 0.4)
+                : fail("The speed test server is limiting requests. Try again in a few minutes.")
+        } else if finishedStatus >= 400 {
+            fail("The speed test server replied with HTTP \(finishedStatus).")
+        } else {
+            rateRetries = 0
+            errorRetries = 0
+            start(after: 0)
+        }
+    }
+
+    private func fail(_ message: String) { lock.withLock { failureMessage = message } }
+}
