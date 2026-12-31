@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="Supercell">
 <head>
 <meta charset="utf-8">
 <title>WhatsMySpeed</title>
@@ -125,6 +125,127 @@ button:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
 .sign .gone{opacity:0;pointer-events:none;visibility:hidden}
 .snap *,.snap *:before,.snap *:after{transition:none!important}
 @media (prefers-reduced-motion:reduce){.grain{animation:none}.plate,.sign .swap{transition:none}}
+
+/* ---- Whole-window screens: History, Settings, About. The panel is one more roadside sign. ---- */
+#panels{position:absolute;left:14px;top:140px;width:598px;height:456px;z-index:5;border-radius:12px;overflow:hidden;isolation:isolate;
+ font-size:15px;color:#f6f3ea;
+ background:radial-gradient(520px 260px at 0% 0%,rgba(255,176,96,.30),rgba(255,176,96,0) 62%),linear-gradient(180deg,#0e5a3b 0%,#0a4630 100%);
+ box-shadow:0 0 0 2px #1c1c1c,0 0 0 3px #6a6a64,0 12px 22px rgba(0,0,0,.5),inset 0 0 0 4px #0a4630,inset 0 0 0 6.5px #f6f3ea}
+#panels::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;
+ background:
+  radial-gradient(circle at 10px 10px,#ebe7d8 0 1.7px,#5d5a50 2.2px,transparent 2.9px),
+  radial-gradient(circle at calc(100% - 10px) 10px,#ebe7d8 0 1.7px,#5d5a50 2.2px,transparent 2.9px),
+  radial-gradient(circle at 10px calc(100% - 10px),#ebe7d8 0 1.7px,#5d5a50 2.2px,transparent 2.9px),
+  radial-gradient(circle at calc(100% - 10px) calc(100% - 10px),#ebe7d8 0 1.7px,#5d5a50 2.2px,transparent 2.9px),
+  repeating-linear-gradient(88deg,rgba(0,0,0,0) 0 7px,rgba(0,0,0,.05) 7px 8px,rgba(0,0,0,0) 8px 21px)}
+#panels [hidden]{display:none!important}
+#panels button:disabled{cursor:default}
+.legs{display:none;position:absolute;left:0;top:590px;width:640px;height:30px;z-index:4;pointer-events:none}
+.legs i{position:absolute;top:0;width:11px;height:30px;background:linear-gradient(90deg,#5d5a52,#cfc7b4 45%,#77726a 70%,#3a3833);box-shadow:3px 0 6px rgba(0,0,0,.45)}
+.legs i:first-child{left:70px}.legs i:last-child{left:508px}
+
+/* the test stage steps aside: not drawn, not focusable, not read out */
+html[data-screen]:not([data-screen=test]) .world .sign,
+html[data-screen]:not([data-screen=test]) .world .plate,
+html[data-screen]:not([data-screen=test]) .world .post{visibility:hidden}
+html[data-screen]:not([data-screen=test]) .legs{display:block}
+html[data-screen]:not([data-screen=test]) .grain{animation-play-state:paused}
+
+.panel{position:absolute;inset:17px;display:flex;flex-direction:column}
+.panel:not([hidden]){animation:raise .2s cubic-bezier(.2,.75,.3,1)}
+@keyframes raise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.panel:not([hidden]){animation:none}}
+
+/* scroll areas: a recessed window with a yellow plate for a thumb */
+.scroll{overflow-y:auto;overflow-x:hidden;border-radius:6px;background:rgba(0,0,0,.2);box-shadow:inset 0 0 0 1px rgba(246,243,234,.3)}
+.scroll::-webkit-scrollbar{width:16px}
+.scroll::-webkit-scrollbar-track{background:rgba(0,0,0,.38);border-left:1px solid rgba(246,243,234,.3);border-radius:0 6px 6px 0}
+.scroll::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#f9d233,#eeb90f);border:3px solid transparent;background-clip:padding-box;border-radius:8px;min-height:44px;box-shadow:inset 0 0 0 1.5px #15120a}
+.scroll::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#ffe061,#f6c515);background-clip:padding-box}
+.scroll::-webkit-scrollbar-corner{background:transparent}
+.scroll:focus-visible{outline:3px solid #ffd84a;outline-offset:-3px}
+
+/* ---- Settings */
+.settings-list{flex:1;min-height:0;padding:14px 4px 18px 16px;scroll-padding:14px}
+.group{margin-bottom:20px}
+.group:last-child{margin-bottom:0}
+.group-title{display:inline-block;margin:0 0 4px -2px;padding:4px 14px;font-weight:800;font-size:14px;line-height:20px;color:#15120a;border-radius:5px;
+ background:linear-gradient(180deg,#f9cf2e,#eeb90f);box-shadow:inset 0 0 0 2px #f9cf2e,inset 0 0 0 3.5px #15120a,0 2px 3px rgba(0,0,0,.4)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:18px;min-height:46px;padding:7px 8px 7px 2px;border-bottom:1px solid rgba(246,243,234,.16)}
+.row:last-child{border-bottom:0}
+.row-label{font-size:15px;line-height:20px;font-weight:600;color:#f6f3ea}
+.row .choice,.row .switch{justify-self:end}
+.row-error{grid-column:1/-1;margin:6px 0 2px;padding:7px 12px;border-radius:5px;background:linear-gradient(180deg,#f29a2b,#e5831a);color:#15120a;font-size:13px;line-height:17px;font-weight:700;box-shadow:inset 0 0 0 2px #15120a}
+.row.disabled .row-label{color:rgba(246,243,234,.6)}
+
+.choice{position:relative;width:310px;height:34px;display:flex;align-items:center;text-align:left;padding:0 0 0 12px;border-radius:7px;color:#f6f3ea;
+ background:linear-gradient(180deg,#07382a,#0a4630);box-shadow:inset 0 0 0 2px rgba(246,243,234,.85),inset 0 3px 5px rgba(0,0,0,.35)}
+.choice:hover:not(:disabled),.choice[aria-expanded=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 3px 5px rgba(0,0,0,.35),0 0 0 1px rgba(246,210,51,.9)}
+.choice-value{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:700}
+.choice-arrow{position:relative;flex:none;width:30px;height:22px;margin:0 6px 0 8px;border-radius:4px;background:linear-gradient(180deg,#f9d233,#eeb90f);box-shadow:inset 0 0 0 1.5px #15120a,0 1px 2px rgba(0,0,0,.5)}
+.choice-arrow::after{content:"";position:absolute;left:50%;top:50%;margin:-3px 0 0 -6px;border:6px solid transparent;border-top:7px solid #15120a;border-bottom:0}
+.choice[aria-expanded=true] .choice-arrow{background:linear-gradient(180deg,#eeb90f,#d9a50a)}
+.choice[aria-expanded=true] .choice-arrow::after{transform:rotate(180deg)}
+.choice:disabled{color:rgba(246,243,234,.62);background:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 7px,rgba(0,0,0,.1) 7px 14px),#0a4630;box-shadow:inset 0 0 0 2px rgba(246,243,234,.3)}
+.choice:disabled .choice-arrow{background:rgba(246,243,234,.2);box-shadow:none}
+.choice:disabled .choice-arrow::after{border-top-color:rgba(246,243,234,.5)}
+
+/* switch: a lit lane. Off is a dark recess with a cream knob, on is yellow with a black knob */
+.switch{position:relative;flex:none;width:56px;height:30px;border-radius:15px;background:#06281d;box-shadow:inset 0 0 0 2px rgba(246,243,234,.85),inset 0 3px 5px rgba(0,0,0,.5);transition:background .14s}
+.switch-knob{position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d6d2c4 60%,#a8a393);box-shadow:0 1px 2px rgba(0,0,0,.6);transition:left .14s cubic-bezier(.3,.7,.2,1),background .14s}
+.switch[aria-checked=true]{background:linear-gradient(180deg,#f9d233,#eeb90f);box-shadow:inset 0 0 0 2px #15120a,0 1px 3px rgba(0,0,0,.45)}
+.switch[aria-checked=true] .switch-knob{left:31px;background:radial-gradient(circle at 35% 30%,#4a4637,#15120a 70%);box-shadow:0 1px 1px rgba(255,255,255,.3)}
+@media (prefers-reduced-motion:reduce){.switch,.switch-knob{transition:none}}
+
+/* menu: a white regulatory plate, the current choice lit yellow */
+.menu{position:absolute;z-index:20;overflow-y:auto;overflow-x:hidden;padding:8px;border-radius:9px;color:#15120a;
+ background:linear-gradient(180deg,#fbf8ec,#e6e1d0);box-shadow:0 0 0 2px #1c1c1c,0 10px 22px rgba(0,0,0,.6),inset 0 0 0 2.5px #f6f3ea,inset 0 0 0 4.5px #15120a}
+.menu::-webkit-scrollbar{width:14px}
+.menu::-webkit-scrollbar-track{background:rgba(0,0,0,.08)}
+.menu::-webkit-scrollbar-thumb{background:#0e5a3b;border:3px solid transparent;background-clip:padding-box;border-radius:7px;min-height:36px}
+.menu-item{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 6px;border-radius:5px;white-space:nowrap;font-size:15px;font-weight:700;cursor:default}
+.menu-item.active{background:linear-gradient(180deg,#f9d233,#eeb90f);box-shadow:inset 0 0 0 2px #15120a}
+.menu-check{position:relative;flex:none;width:18px;height:18px}
+.menu-item[aria-selected=true] .menu-check::after{content:"";position:absolute;left:5px;top:2px;width:5px;height:10px;border:solid #15120a;border-width:0 3px 3px 0;transform:rotate(40deg)}
+
+/* ---- History */
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex:none}
+.tab{height:34px;padding:0 18px;border-radius:7px;font-weight:800;font-size:14px;color:#f6f3ea;box-shadow:inset 0 0 0 2px rgba(246,243,234,.7);background:rgba(0,0,0,.18)}
+.tab:hover{background:rgba(246,243,234,.14);box-shadow:inset 0 0 0 2px #fff}
+.tab[aria-selected=true]{color:#15120a;background:linear-gradient(180deg,#f9cf2e,#eeb90f);box-shadow:inset 0 0 0 2px #f9cf2e,inset 0 0 0 3.5px #15120a,0 2px 3px rgba(0,0,0,.4)}
+.history-table{flex:1;min-height:0}
+.history-table table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.history-table th{position:sticky;top:0;z-index:1;padding:9px 12px 8px;background:#0b3f2c;color:#f6c515;font-weight:800;font-size:13px;line-height:17px;text-align:left;white-space:nowrap;box-shadow:inset 0 -3px 0 #f6c515}
+.history-table th:first-child,.history-table td:first-child{width:28%}
+.history-table th:nth-child(n+2),.history-table td:nth-child(n+2){text-align:right}
+.history-table td{padding:8px 12px;border-bottom:1px solid rgba(246,243,234,.14);vertical-align:middle}
+.history-table tbody tr:nth-child(even) td{background:rgba(0,0,0,.2)}
+.history-table tbody tr:hover td{background:rgba(246,197,21,.14)}
+.cell-main{display:block;font-size:15px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;white-space:nowrap}
+.cell-range{display:block;font-size:12px;line-height:15px;font-weight:600;color:rgba(246,243,234,.8);font-variant-numeric:tabular-nums;white-space:nowrap}
+td:first-child .cell-main{font-weight:600}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;text-align:center}
+.empty::before{content:"";width:150px;height:6px;margin-bottom:12px;background:repeating-linear-gradient(90deg,#f6c515 0 26px,transparent 26px 44px);border-radius:2px}
+.empty-title{font-weight:900;font-size:24px;line-height:28px}
+.empty-detail{font-size:15px;line-height:20px;font-weight:600;color:rgba(246,243,234,.88);max-width:340px}
+.history-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:10px;height:40px}
+.record{display:flex;align-items:center;gap:12px}
+.clear{height:34px;min-width:140px;padding:0 16px;border-radius:7px;font-weight:800;font-size:14px;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.4);
+ background:linear-gradient(180deg,#d9471c,#b93210);box-shadow:inset 0 0 0 2px #f6f3ea,inset 0 -3px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.28),0 3px 6px rgba(0,0,0,.45)}
+.clear:hover:not(:disabled){background:linear-gradient(180deg,#e5522a,#c53a14)}
+.clear:active:not(:disabled){transform:translateY(1px)}
+.clear:disabled{color:rgba(246,243,234,.62);text-shadow:none;background:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 7px,rgba(0,0,0,.1) 7px 14px),#0a4630;box-shadow:inset 0 0 0 2px rgba(246,243,234,.3)}
+
+/* ---- About */
+.panel-about{flex-direction:row;align-items:center;justify-content:center;gap:30px;padding:0 18px}
+.about-icon{flex:none;width:136px;height:136px;padding:14px;border-radius:12px;object-fit:contain;background:linear-gradient(180deg,#fbf8ec,#e6e1d0);box-shadow:0 0 0 2px #1c1c1c,0 8px 16px rgba(0,0,0,.5),inset 0 0 0 2.5px #f6f3ea,inset 0 0 0 4.5px #15120a}
+.about-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.about-name{font-weight:900;font-size:38px;line-height:40px;letter-spacing:-.5px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.about-version{font-weight:800;font-size:16px;line-height:20px;color:#f6c515}
+.about-credit{font-size:15px;line-height:21px;font-weight:600;color:#f6f3ea}
+.about-link{margin:2px 0;padding:2px 0;font-weight:800;font-size:15px;line-height:20px;color:#f6c515;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.about-link:hover{color:#fff}
+.about-privacy{margin-top:6px;padding-top:12px;border-top:2px dashed rgba(246,197,21,.7);font-size:13px;line-height:18px;font-weight:600;color:rgba(246,243,234,.9)}
 </style>
 </head>
 <body>
@@ -138,10 +259,10 @@ button:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
   </div>
   <div class="pole"></div>
   <nav class="nav" aria-label="Sections">
-    <button aria-current="page" data-act="speed">Speed Test</button>
-    <button data-act="history">History</button>
-    <button data-act="settings">Settings</button>
-    <button data-act="about">About</button>
+    <button aria-current="page" data-a="test">Speed Test</button>
+    <button data-a="history">History</button>
+    <button data-a="settings">Settings</button>
+    <button data-a="about">About</button>
   </nav>
 
   <div class="world" id="world">
@@ -174,9 +295,12 @@ button:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
       <div class="pl">Jitter</div><div class="wait">Waiting</div><div class="pn" id="jitn"></div><div class="pu">ms</div>
     </section>
   </div>
+  <div id="panels" hidden></div>
+  <div class="legs" aria-hidden="true"><i></i><i></i></div>
   <canvas id="blades" width="640" height="56"></canvas>
   <div class="gclip"><div class="grain"></div></div>
 </div>
+
 
 <script>
 (function(){
@@ -241,16 +365,17 @@ function paintNumbers(){
 /* ---------- controls ---------- */
 function busy(){return S.phase==="latency"||S.phase==="download"||S.phase==="upload";}
 document.addEventListener("click",function(e){
+  var n=e.target.closest&&e.target.closest("[data-a]"); if(n){post(n.getAttribute("data-a"));return;}
   var b=e.target.closest&&e.target.closest("[data-act]"); if(!b)return; var a=b.getAttribute("data-act");
   if(a==="run"||a==="cancel"||a==="history"||a==="settings"||a==="about"||a==="close"||a==="minimize")post(a);
 });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&busy()){e.preventDefault();post("cancel");}
   var a=document.activeElement; if(e.key==="Enter"&&(a===document.body||a===document.getElementById("btn"))){e.preventDefault(); if(!busy()&&!e.repeat)post("run");} });   // Return starts a test and never stops one
-document.addEventListener("mousedown",function(e){ if(e.button===0&&!(e.target.closest&&e.target.closest("button")))post("drag"); });
+document.addEventListener("mousedown",function(e){ if(e.button===0&&!(e.target.closest&&e.target.closest("button,.scroll,.menu")))post("drag"); });
 document.addEventListener("contextmenu",function(e){e.preventDefault()});
 document.addEventListener("selectstart",function(e){e.preventDefault()});
 document.addEventListener("dragstart",function(e){e.preventDefault()});
-document.addEventListener("wheel",function(e){e.preventDefault()},{passive:false});
+document.addEventListener("wheel",function(e){if(!(e.target.closest&&e.target.closest(".scroll,.menu")))e.preventDefault()},{passive:false});
 /* nothing in this page may scroll, whatever gets focus */
 (function(){
   function home(){ var l=[document.scrollingElement,document.documentElement,document.body,$("win"),document.querySelector(".gclip")];
@@ -628,7 +753,7 @@ function sm9b(x){x=Math.max(0,Math.min(1,(x-.97)/.03));return x*x*(3-2*x);}
 function sm9(x){x=Math.max(0,Math.min(1,(x-.9)/.1));return x*x*(3-2*x);}
 function approach(a,b,k){return a+(b-a)*(1-Math.exp(-k))}
 
-var looping=false, started=false, last=0, T=0, rotPh=0, rotA=0, rainPh=0, parX=0, parTX=0, parTY=0, parY=0;
+var paused=false, raf=0, looping=false, started=false, last=0, T=0, rotPh=0, rotA=0, rainPh=0, parX=0, parTX=0, parTY=0, parY=0;
 function drive(dt,t){
   var ph=S.phase, act=(ph==="download"||ph==="upload"||ph==="done")?1:0;
   var dlHold=(ph==="download")?shown.dl:(ph==="upload"||ph==="done")?S.dl:0;
@@ -642,8 +767,8 @@ function drive(dt,t){
 var sc, U={};
 var skip=0, pRot=0;
 function frame(now){
-  if(!started||document.hidden){looping=false;return;}
-  if(!STILL&&S.phase==='ready'&&P.act<.02&&(skip^=1)){requestAnimationFrame(frame);return;}
+  if(!started||document.hidden||(paused&&!STILL)){looping=false;return;}
+  if(!STILL&&S.phase==='ready'&&P.act<.02&&(skip^=1)){raf=requestAnimationFrame(frame);return;}
   var dt=Math.min(.05,(now-last)/1000); last=now; if(!STILL)T+=dt;
   if(!STILL){easeShown(dt);drive(dt,T);}
   var s=sceneFromSpeed(P.lg,P.act); sc=s;
@@ -655,7 +780,7 @@ function frame(now){
   var fl=lres?lres.flash:0; el.world.style.setProperty("--fl",fl.toFixed(3)); el.world.parentNode.style.setProperty("--fl",fl.toFixed(3));
   draw(s,lres);
   drawBlades(T,s.wind,fl*.6);
-  if(!STILL)requestAnimationFrame(frame);
+  if(!STILL)raf=requestAnimationFrame(frame);
 }
 function draw(s,lres){
   var t=T;
@@ -711,7 +836,7 @@ function boot(){
 }
 document.getElementById("win").addEventListener("mousemove",function(e){var r=this.getBoundingClientRect();parTX=((e.clientX-r.left)/640-.5)*2;parTY=((e.clientY-r.top)/620-.5)*2;});
 render(); paintNumbers();
-function kick(){ if(started&&!looping&&!document.hidden){ looping=true; last=performance.now(); requestAnimationFrame(frame); } }
+function kick(){ if(started&&!looping&&!document.hidden&&!paused){ looping=true; last=performance.now(); raf=requestAnimationFrame(frame); } }
 document.addEventListener("visibilitychange",kick);
 function announce(){ post("ready",{width:640,height:620}); }
 if(gl)boot().then(function(){
@@ -723,7 +848,33 @@ if(gl)boot().then(function(){
   gl.finish(); document.documentElement.setAttribute('data-drawn','1'); announce(); kick();
 }).catch(function(){ announce(); });
 else announce();
+addEventListener("wms-screen",function(e){var p=e.detail!=="test"; if(p===paused)return; paused=p;
+  if(p){ cancelAnimationFrame(raf); looping=false; return; }
+  if(!started)return;
+  shown.dl=S.dl; shown.ul=S.ul; render(); paintNumbers(); snapP();
+  if(S.phase==="upload"||S.phase==="done"){ lightning.setLevel(P.lu); lightning.pin(T,P.lu,7); }
+  STILL=true; frame(performance.now()); STILL=false; looping=false; kick();
+});
 })();
 </script>
+<script>
+/* fake test for the mockup */
+(function(){
+ let timer=0,t0=0;
+ function tick(){
+  const t=(performance.now()-t0)/1000;let s;
+  if(t<1)s={phase:'latency',ping:t>.5?12:null,jitter:t>.7?2:null,server:'Cloudflare'};
+  else if(t<3.2){const p=(t-1)/2.2;s={phase:'download',download:812*Math.min(1,p*1.3),ping:12,jitter:2,server:'Cloudflare'}}
+  else if(t<5.2){const p=(t-3.2)/2;s={phase:'upload',download:812,upload:210*Math.min(1,p*1.3),ping:12,jitter:2,server:'Cloudflare'}}
+  else{clearInterval(timer);timer=0;s={phase:'done',download:812,upload:210,ping:12,jitter:2,server:'Cloudflare'}}
+  window.wms.update(s);
+ }
+ window.wmsMock=m=>{
+  if(m.action==='run'){clearInterval(timer);t0=performance.now();timer=setInterval(tick,100);tick()}
+  else if(m.action==='cancel'){clearInterval(timer);timer=0;window.wms.update({phase:'ready'})}
+ };
+})();
+</script>
+<script src="panels.js"></script>
 </body>
 </html>
