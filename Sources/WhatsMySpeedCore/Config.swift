@@ -31,7 +31,7 @@ public enum TestLength: String, Codable, CaseIterable {
 
 /// How the Speed Test window looks. Every case but standard has a page in Themes with the same name.
 public enum WindowDesign: String, Codable, CaseIterable {
-    case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide", scoreboard
+    case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide"
     case testBench = "test-bench", fiber, silicon, clearShell = "clear-shell"
 }
 public enum MeterColor: String, Codable, CaseIterable { case auto, brand, cyan, lime, amber, rose }

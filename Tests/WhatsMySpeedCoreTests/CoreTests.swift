@@ -168,6 +168,14 @@ final class CoreTests: XCTestCase {
                        "The speed test server is limiting requests. Try again later.")
     }
 
+    /// Settings saved with a theme that was later removed fall back to the standard window and keep everything else.
+    func testRemovedThemeFallsBack() throws {
+        let json = #"{"window_design":"scoreboard","speed_unit":"bits"}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        XCTAssertEqual(config.windowDesign, .standard)
+        XCTAssertEqual(config.speedUnit, .bits)
+    }
+
     func testPingStatistics() {
         XCTAssertEqual(median([3, 1, 2]), 2)
         XCTAssertEqual(median([4, 1, 2, 3]), 2.5)

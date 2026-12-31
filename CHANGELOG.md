@@ -2,8 +2,8 @@
 
 ## 1.2.0
 
-- Eight new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Scoreboard, Test Bench, Fiber,
-  Silicon and Clear Shell. Pick one in Settings or from Speed Test Theme in the menu.
+- Seven new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Test Bench, Fiber, Silicon and
+  Clear Shell. Pick one in Settings or from Speed Test Theme in the menu.
 - Speed tests can be longer: Quick measures 8 seconds each way as before, Standard 15 and Extended 30. Standard is the
   new setting for everyone; change it in Settings or from the menu.
 - Speed test history shows the lowest and peak speed of each new test.
