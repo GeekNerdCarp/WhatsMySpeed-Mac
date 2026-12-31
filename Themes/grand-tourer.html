@@ -199,7 +199,7 @@ function render(){
   const on=running(S);$("#win").classList.toggle("lit",S.phase!=="ready");
   legend(on?"Cancel":S.phase==="done"?"Run\nAgain":"Run\nSpeed Test");
   if(sweep)return say("Starting up",1);
-  if(S.phase==="ready"){setDown();setUp();setPing();names();return say(S.error||"Takes about 20 seconds and can use 2 GB or more on a fast connection.")}
+  if(S.phase==="ready"){setDown();setUp();setPing();names();return say(S.error||S.note||"")}
   setDown(S.download);setUp(S.upload);setPing(S.ping,S.jitter);names(S.download,S.upload,S.ping,S.jitter);
   say(on?"Measuring "+S.phase:"Tested with "+S.server,1)}
 window.wms={update(next){

@@ -18,7 +18,8 @@ Version 1.0.0 did not have this, so replace it by hand once.
 
 Usage history stays on your Mac. The app contacts speed.cloudflare.com when you run a speed test, and GitHub to
 check for updates, which you can turn off in Settings.
-A test can use 2 GB or more on a fast connection.
+Choose how long a test runs in Settings. On a fast connection a Quick test can use 2 GB or more, Standard 3.5 GB
+and Extended 7 GB.
 
 ## Differences from the Windows app
 

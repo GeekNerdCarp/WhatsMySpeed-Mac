@@ -106,7 +106,7 @@ h1,.lead{font-weight:800;letter-spacing:-.02em;line-height:1.02}
   <div class="content">
     <section class="screen" id="s-ready">
       <h1 class="lead">Which animal is your connection?</h1>
-      <p class="note" id="note">Takes about 20 seconds and can use 2 GB or more on a fast connection.</p>
+      <p class="note" id="note"></p>
       <button type="button" class="btn" id="run">Run Speed Test</button>
     </section>
     <section class="screen" id="s-testing">
@@ -259,7 +259,7 @@ function update(s){
     showPlate(0,first||prev==='ready');
     var n=$('note'),e=s.error;
     if(e){n.textContent=String(e);n.className='note err'}
-    else{n.textContent='Takes about 20 seconds and can use 2 GB or more on a fast connection.';n.className='note'}
+    else{n.textContent=String(s.note||'');n.className='note'}
     return;
   }
   if(ph==='done'){

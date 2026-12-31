@@ -100,6 +100,7 @@ final class ThemeWindow: NSWindow, WKScriptMessageHandler, WKNavigationDelegate 
             "ping": json(progress?.pingMs), "jitter": json(progress?.jitterMs),
             "download": json(progress?.downloadMbps), "upload": json(progress?.uploadMbps),
             "error": json(model.testError),
+            "note": model.testLength.note, "phaseSeconds": model.testLength.phaseSeconds,
             "downloadTrace": model.downloadTrace, "uploadTrace": model.uploadTrace,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys) else { return }

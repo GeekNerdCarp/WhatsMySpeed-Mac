@@ -94,7 +94,7 @@ nav button:focus-visible .slot{position:relative;z-index:1;outline:3px solid #14
     <div class="scale" id="scale" aria-hidden="true"></div>
     <canvas id="beam" aria-hidden="true"></canvas>
     <div class="osd" id="status" role="status"></div>
-    <div class="greet"><b>Ready</b><p id="note" role="status">Takes about 20 seconds and can use 2 GB or more on a fast connection.</p></div>
+    <div class="greet"><b>Ready</b><p id="note" role="status"></p></div>
     <div class="osd leg" id="l0" style="left:56px;width:72px">Ping</div>
     <div class="osd leg" id="l1" style="left:128px;width:144px">Download</div>
     <div class="osd leg" id="l2" style="left:272px;width:144px">Upload</div>
@@ -223,7 +223,7 @@ const turn=p=>{$('skirt').style.transform=`rotate(${ANG[p]}deg)`;[0,1,2].forEach
 
 /* ---- states: wms.update is the only driver ---- */
 const LABEL={ready:'Run<br>Speed<br>Test',testing:'Cancel',done:'Run<br>Again'};
-const NOTE=$('note').textContent, START={latency:0,download:4,upload:12};
+const START={latency:0,download:4,upload:12};
 const text=(e,t)=>{if(e.textContent!==t)e.textContent=t};
 let raf=0, mode='', head=0, goal=-1, came=0, last=null;
 const stop=()=>{cancelAnimationFrame(raf);raf=0};
@@ -244,7 +244,7 @@ function update(st){
   if(fresh){stop();mode=m;win.dataset.state=m;$('goT').innerHTML=LABEL[m];goal=-1}
   turn(st.phase=='latency'?'ping':st.phase);
   text($('status'),testing?'Measuring '+(st.phase=='latency'?'ping':st.phase):m=='done'?'Tested with '+(st.server||'Cloudflare'):'');
-  text($('note'),m=='ready'&&st.error?String(st.error):NOTE);
+  text($('note'),m=='ready'&&st.error?String(st.error):String(st.note||''));
   const show=m!='ready';
   down.set(show?st.download:null);up.set(show?st.upload:null);ping.set(show?st.ping:null);jit.set(show?st.jitter:null);
   if(m=='ready'){

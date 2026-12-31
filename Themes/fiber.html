@@ -94,7 +94,7 @@ button.go.ghost:hover{background:rgba(18,23,28,.08)}
   <div id="scale" aria-hidden="true"></div>
 
   <div class="foot">
-    <p class="note" id="note">Takes about 20 seconds and can use 2&nbsp;GB or more on a fast connection.</p>
+    <p class="note" id="note"></p>
     <button class="go" id="go" type="button">Run Speed Test</button>
   </div>
 </div>
@@ -221,7 +221,7 @@ function idleGlints(fan,t){
 /* ---- state, as the app sends it ---- */
 const post=(action,extra)=>{try{window.webkit.messageHandlers.wms.postMessage(Object.assign({action},extra||{}))}catch(e){}};
 const E={dlV:$("dlV"),dlU:$("dlU"),ulV:$("ulV"),ulU:$("ulU"),col:$("col"),upblock:$("upblock"),pingV:$("pingV"),jitV:$("jitV"),note:$("note"),go:$("go"),dim:$("dim")};
-const NOTE_READY="Takes about 20 seconds and can use 2\u00a0GB or more on a fast connection.";
+let NOTE_READY="";
 let mode="ready", S={phase:"ready",fraction:0,ping:null,jitter:null,download:null,upload:null,server:"",error:null};
 let fans={}, first=true, booted=false, lastDraw=0, raf=0;
 const D={dl:null,ul:null,ping:null,jit:null,fr:0};      // what is on screen, eased toward the state
@@ -279,6 +279,7 @@ function placeScale(){
 
 /* ---- the one entry point ---- */
 function update(st){
+  NOTE_READY=String(st.note||"").replace(" GB","\u00a0GB");
   if(!st||typeof st!=="object")return;
   S={phase:st.phase||"ready",fraction:Math.max(0,Math.min(1,Number(st.fraction)||0)),ping:nz(st.ping),jitter:nz(st.jitter),
      download:nz(st.download),upload:nz(st.upload),server:st.server==null?"":String(st.server),error:st.error?String(st.error):null};

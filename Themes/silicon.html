@@ -163,7 +163,7 @@ function render(t){
  drawSpark(aNum?T.downloadTrace:[]);
  setText('waitA','Measuring latency');
  const run=W('run'),note=W('note');let msg;
- if(ready){msg=T.error?(String(T.error).length>100?String(T.error).slice(0,99)+'…':String(T.error)):'Takes about 20 seconds and can use 2 GB or more on a fast connection.';run.textContent='Run Speed Test';run.className='pad run'}
+ if(ready){msg=T.error?(String(T.error).length>100?String(T.error).slice(0,99)+'…':String(T.error)):(T.note||'');run.textContent='Run Speed Test';run.className='pad run'}
  else if(!done){msg='Measuring '+T.phase;run.textContent='Cancel';run.className='pad run cancel'}
  else{msg='Tested with '+(T.server||'Cloudflare');run.textContent='Run Again';run.className='pad run'}
  setText('note',msg);note.classList.toggle('long',!!(ready&&T.error&&msg.length>60));

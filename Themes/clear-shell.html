@@ -256,7 +256,7 @@ function fitStatus(){
 }
 
 /* ---------- LCD model ---------- */
-const NOTE="Takes about 20 seconds and can use 2 GB or more on a fast connection.";
+let NOTE="";
 const model={word:"HELLO",label:null,unit:null,kind:null,dl:null,ul:null,ping:null,jit:null,status:NOTE};
 let mainVal=null,shown=0,phaseNow="ready",dirty=true,lastShown=-1;
 function mainText(){
@@ -378,7 +378,7 @@ document.addEventListener("mousedown",e=>{if(e.button===0&&!(e.target.closest&&e
 ["contextmenu","selectstart","dragstart"].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 ["wheel","touchmove"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 
-window.wms={update:function(s){apply(s||{});kick()}};
+window.wms={update:function(s){NOTE=(s&&s.note)||"";apply(s||{});kick()}};
 
 /* ---------- ready: fonts and images decoded ---------- */
 (function(){

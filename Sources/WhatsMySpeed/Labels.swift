@@ -47,6 +47,10 @@ extension MeterLayout: Named {
     }
 }
 
+extension TestLength: Named {
+    var title: String { "\(rawValue.capitalized) (\(Int(phaseSeconds)) seconds each way)" }
+}
+
 extension WindowDesign: Named {
     var title: String { rawValue.split(separator: "-").map(\.capitalized).joined(separator: " ") }
 }

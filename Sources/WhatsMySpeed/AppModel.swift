@@ -13,6 +13,9 @@ final class AppModel: ObservableObject {
     /// Speeds seen during the current or last test, as [fraction of the phase, Mbps].
     private(set) var downloadTrace: [[Double]] = []
     private(set) var uploadTrace: [[Double]] = []
+    /// The running test keeps the length it started with.
+    private var runningLength: TestLength?
+    var testLength: TestLength { runningLength ?? config.testLength }
     @Published private(set) var testError: String?
     @Published private(set) var isTesting = false
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
@@ -92,31 +95,41 @@ final class AppModel: ObservableObject {
     func startTest() {
         guard !isTesting else { return }
         isTesting = true
+        let length = config.testLength
+        runningLength = length
         testError = nil
         downloadTrace = []
         uploadTrace = []
         progress = TestProgress()
         testTask = Task {
             do {
-                let result = try await SpeedTest().run { update in
+                let result = try await SpeedTest(phaseSeconds: length.phaseSeconds).run { update in
                     Task { @MainActor in if self.isTesting { self.record(update) } }
                 }
                 progress = result
                 store.record(TestRun(date: Date(), pingMs: result.pingMs ?? 0, jitterMs: result.jitterMs ?? 0,
                                      downloadMbps: result.downloadMbps ?? 0, uploadMbps: result.uploadMbps ?? 0,
-                                     server: result.server))
+                                     server: result.server, downloadRange: result.downloadRange,
+                                     uploadRange: result.uploadRange))
                 history = store.data
             } catch {
                 progress = nil
                 if !Task.isCancelled { testError = error.localizedDescription }
             }
+            runningLength = nil
             isTesting = false
         }
     }
 
+    /// About 160 points draw a smooth line, however long the test.
+    private static func add(_ mbps: Double?, at fraction: Double, to trace: inout [[Double]]) {
+        guard let mbps, fraction >= 1 || fraction - (trace.last?[0] ?? -1) >= 1.0 / 161 else { return }
+        trace.append([fraction, mbps])
+    }
+
     private func record(_ update: TestProgress) {
-        if update.phase == .download, let mbps = update.downloadMbps { downloadTrace.append([update.fraction, mbps]) }
-        if update.phase == .upload, let mbps = update.uploadMbps { uploadTrace.append([update.fraction, mbps]) }
+        if update.phase == .download { Self.add(update.downloadMbps, at: update.fraction, to: &downloadTrace) }
+        if update.phase == .upload { Self.add(update.uploadMbps, at: update.fraction, to: &uploadTrace) }
         progress = update
     }
 

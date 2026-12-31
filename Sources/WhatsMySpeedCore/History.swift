@@ -9,6 +9,17 @@ public struct UsageEntry: Codable, Equatable, Identifiable {
     public var id: Date { start }
 }
 
+/// The slowest and fastest moments of a test in Mbps, after its warm-up.
+public struct SpeedRange: Codable, Equatable {
+    public var lowest: Double
+    public var peak: Double
+
+    public init(lowest: Double, peak: Double) {
+        self.lowest = lowest
+        self.peak = peak
+    }
+}
+
 public struct TestRun: Codable, Equatable, Identifiable {
     public var date: Date
     public var pingMs: Double
@@ -16,15 +27,21 @@ public struct TestRun: Codable, Equatable, Identifiable {
     public var downloadMbps: Double
     public var uploadMbps: Double
     public var server: String
+    /// Missing from tests saved before version 1.2.
+    public var downloadRange: SpeedRange?
+    public var uploadRange: SpeedRange?
     public var id: Date { date }
 
-    public init(date: Date, pingMs: Double, jitterMs: Double, downloadMbps: Double, uploadMbps: Double, server: String) {
+    public init(date: Date, pingMs: Double, jitterMs: Double, downloadMbps: Double, uploadMbps: Double, server: String,
+                downloadRange: SpeedRange? = nil, uploadRange: SpeedRange? = nil) {
         self.date = date
         self.pingMs = pingMs
         self.jitterMs = jitterMs
         self.downloadMbps = downloadMbps
         self.uploadMbps = uploadMbps
         self.server = server
+        self.downloadRange = downloadRange
+        self.uploadRange = uploadRange
     }
 }
 

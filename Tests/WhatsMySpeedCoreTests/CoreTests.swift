@@ -69,6 +69,7 @@ final class CoreTests: XCTestCase {
         config.layout = .compact
         config.theme = .dark
         config.windowDesign = .fiber
+        config.testLength = .extended
         config.widgetColor = .rose
         config.historyEnabled = false
         for child in Mirror(reflecting: config).children {
@@ -128,6 +129,43 @@ final class CoreTests: XCTestCase {
             _ = meter.tick(elapsed: Double(tick) * 0.1, bytes: bytes)
         }
         XCTAssertEqual(meter.average, 100, accuracy: 0.5)
+    }
+
+    func testRangeCoversDipsAndPeaksAfterWarmup() throws {
+        var meter = ThroughputMeter(duration: 15, warmup: 2)
+        var bytes: Int64 = 0
+        for tick in 1...300 { // 100 Mbps, with three seconds at 40 and three at 200
+            let mbps = tick <= 20 ? 1.0 : (100...160).contains(tick) ? 40 : (200...260).contains(tick) ? 200 : 100
+            bytes += Int64(mbps * 1e6 / 8 * 0.05)
+            _ = meter.tick(elapsed: Double(tick) * 0.05, bytes: bytes)
+        }
+        let range = try XCTUnwrap(meter.range)
+        XCTAssertEqual(range.lowest, 40, accuracy: 2)
+        XCTAssertEqual(range.peak, 200, accuracy: 2)
+    }
+
+    func testHistoryFromOlderVersionsStillLoads() throws {
+        let url = temporaryFile()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let old = #"{"version":1,"days":[],"hours":[],"tests":[{"date":800000000,"downloadMbps":1830,"jitterMs":2.1,"pingMs":26,"server":"Cloudflare","uploadMbps":645}]}"#
+        try Data(old.utf8).write(to: url)
+        let store = HistoryStore(url: url)
+        let loaded = try XCTUnwrap(store.data.tests.first)
+        XCTAssertEqual(loaded.downloadMbps, 1830)
+        XCTAssertNil(loaded.downloadRange)
+        store.record(TestRun(date: Date(), pingMs: 9, jitterMs: 1, downloadMbps: 100, uploadMbps: 50, server: "X",
+                             downloadRange: SpeedRange(lowest: 80, peak: 120)))
+        store.flush()
+        XCTAssertEqual(HistoryStore(url: url).data, store.data)
+    }
+
+    func testRateLimitMessageGivesTheRealWait() {
+        XCTAssertEqual(rateLimitMessage(retryAfter: 3568),
+                       "The speed test server is limiting requests. Try again in 60 minutes.")
+        XCTAssertEqual(rateLimitMessage(retryAfter: 20),
+                       "The speed test server is limiting requests. Try again in 1 minute.")
+        XCTAssertEqual(rateLimitMessage(retryAfter: nil),
+                       "The speed test server is limiting requests. Try again later.")
     }
 
     func testPingStatistics() {

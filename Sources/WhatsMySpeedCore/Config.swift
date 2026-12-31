@@ -7,6 +7,28 @@ public enum MeterLayout: String, Codable, CaseIterable {
     case stackedUp = "stacked_up", stackedDown = "stacked_down", inline, compact
 }
 public enum ThemeMode: String, Codable, CaseIterable { case system, dark, light }
+/// How long a speed test measures download, and then upload.
+public enum TestLength: String, Codable, CaseIterable {
+    case quick, standard, extended
+    public var phaseSeconds: Double {
+        switch self {
+        case .quick: return 8
+        case .standard: return 15
+        case .extended: return 30
+        }
+    }
+    /// Shown before a test. The data figures are for a connection of about 1 Gbps.
+    public var note: String {
+        let (seconds, data): (Int, String)
+        switch self {
+        case .quick: (seconds, data) = (20, "2 GB")
+        case .standard: (seconds, data) = (35, "3.5 GB")
+        case .extended: (seconds, data) = (65, "7 GB")
+        }
+        return "Takes about \(seconds) seconds and can use \(data) or more on a fast connection."
+    }
+}
+
 /// How the Speed Test window looks. Every case but standard has a page in Themes with the same name.
 public enum WindowDesign: String, Codable, CaseIterable {
     case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide", scoreboard
@@ -46,6 +68,7 @@ public struct Config: Codable, Equatable {
     public var layout = MeterLayout.stackedUp
     public var theme = ThemeMode.system
     public var windowDesign = WindowDesign.standard
+    public var testLength = TestLength.standard
     public var widgetColor = MeterColor.auto
     public var historyEnabled = true
 
@@ -54,7 +77,7 @@ public struct Config: Codable, Equatable {
         case speedDecimals = "speed_decimals", sampleRateSec = "sample_rate_sec"
         case networkAdapter = "network_adapter", networkAdapterName = "network_adapter_name"
         case labelStyle = "label_style", layout, theme, widgetColor = "widget_color"
-        case windowDesign = "window_design"
+        case windowDesign = "window_design", testLength = "test_length"
         case historyEnabled = "history_enabled"
     }
 
@@ -77,6 +100,7 @@ public struct Config: Codable, Equatable {
         labelStyle = read(.labelStyle, labelStyle)
         layout = read(.layout, layout)
         theme = read(.theme, theme)
+        testLength = read(.testLength, testLength)
         windowDesign = read(.windowDesign, windowDesign)
         widgetColor = read(.widgetColor, widgetColor)
         historyEnabled = read(.historyEnabled, historyEnabled)

@@ -123,7 +123,7 @@ button:focus-visible{outline:3px solid #ffd479;outline-offset:3px}
       <svg class="lever" viewBox="0 0 56 64" aria-hidden="true"><rect x="2" y="2" width="52" height="60" rx="7" fill="#c8b06f" stroke="#5e4f27" stroke-width="1.5"/><rect x="5" y="5" width="46" height="54" rx="5" fill="none" stroke="rgba(255,255,255,.35)"/><circle cx="9.5" cy="9.5" r="2.6" fill="#6e5c2e"/><circle cx="46.5" cy="9.5" r="2.6" fill="#6e5c2e"/><circle cx="9.5" cy="54.5" r="2.6" fill="#6e5c2e"/><circle cx="46.5" cy="54.5" r="2.6" fill="#6e5c2e"/><rect x="21" y="18" width="14" height="30" rx="7" fill="#12100b"/><g class="arm"><rect x="25.6" y="14" width="4.8" height="20" rx="2.4" fill="#e1dccf"/><circle cx="28" cy="14" r="7" fill="#a22d2f"/><circle cx="28" cy="14" r="7" fill="none" stroke="rgba(0,0,0,.4)"/><ellipse cx="25.8" cy="11.6" rx="2.4" ry="1.6" fill="rgba(255,255,255,.55)"/></g></svg>
       <span class="runlabel" id="runLabel">Run Speed Test</span>
     </button>
-    <p class="note" id="note">Takes about 20 seconds and can use 2 GB or more on a fast connection.</p>
+    <p class="note" id="note"></p>
   </footer>
   <div class="sr" id="sr" role="status" aria-live="polite"></div>
 </main>
@@ -267,9 +267,11 @@ function draw(){
 }
 
 /* ---------- data-driven view ---------- */
-const LAT=2, GAP=1.5, DLT=8, ULT=8, TOTAL_S=LAT+GAP+DLT+GAP+ULT;
-const START={latency:0,download:LAT+GAP,upload:LAT+GAP+DLT+GAP}, LEN={latency:LAT,download:DLT,upload:ULT};
-const NEXT={latency:START.download,download:START.upload,upload:TOTAL_S};
+const LAT=2, GAP=1.5;
+let TOTAL_S, START, LEN, NEXT;
+function setLength(s){ TOTAL_S=LAT+GAP+s+GAP+s; START={latency:0,download:LAT+GAP,upload:LAT+GAP+s+GAP}; LEN={latency:LAT,download:s,upload:s};
+  NEXT={latency:START.download,download:START.upload,upload:TOTAL_S}; }
+setLength(8);
 const testing = p => p==='latency'||p==='download'||p==='upload';
 const post = (action, extra) => { try{ window.webkit.messageHandlers.wms.postMessage({action, ...extra}); }catch(e){} };
 let S_ = null, first = true, disp = {dl:null,ul:null}, clockS = 0, clockAt = 0, clockMin = 99, raf = 0, lastView = 0, lastPhase = null;
@@ -311,7 +313,7 @@ function render(now, stag){
     put(P.title,'ready',()=>layout('PLAY BALL',59,7,F5,'center',2),stag);
     for(const p of [P.dl,P.ul,P.clock,P.ping,P.jit]) put(p,'off',()=>new Set());
     readouts({dlv:'',dlu:'',dlCap:'',ulv:'',ulu:'',ulCap:'',pgv:'',pgu:'',jtv:'',jtu:''});
-    setTxt('runLabel','Run Speed Test'); setTxt('note', err || 'Takes about 20 seconds and can use 2 GB or more on a fast connection.');
+    setTxt('runLabel','Run Speed Test'); setTxt('note', err || st.note || '');
     return;
   }
   const dl=disp.dl, ul=disp.ul, pg=num(st.ping), jt=num(st.jitter);
@@ -355,6 +357,7 @@ function frame(now){
 function kick(){ if(!raf){ last = performance.now(); raf = requestAnimationFrame(frame); } }
 
 window.wms = { update(st){
+  if(st.phaseSeconds>0) setLength(st.phaseSeconds);
   if(!st || typeof st!=='object') return;
   const prev = S_; S_ = st;
   const ph = st.phase, t = testing(ph);

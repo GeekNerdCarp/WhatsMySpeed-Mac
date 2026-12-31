@@ -67,7 +67,7 @@ struct SpeedTestView: View {
     private var status: String {
         guard model.isTesting else {
             return model.progress.map { "Tested with \($0.server)" }
-                ?? "A test takes about 20 seconds and can use 2 GB or more on a fast connection."
+                ?? model.testLength.note
         }
         switch model.progress?.phase {
         case .download: return "Testing download…"
@@ -171,12 +171,24 @@ struct HistoryView: View {
 
     private var tests: some View {
         Table(model.history.tests) {
-            TableColumn("Date") { Text($0.date, format: .dateTime.month().day().hour().minute()) }.width(130)
-            TableColumn("Download") { Text(mbps($0.downloadMbps) + " Mbps").monospacedDigit() }.width(100)
-            TableColumn("Upload") { Text(mbps($0.uploadMbps) + " Mbps").monospacedDigit() }.width(100)
-            TableColumn("Ping") { Text("\(Int($0.pingMs.rounded())) ms").monospacedDigit() }.width(70)
+            TableColumn("Date") { Text($0.date, format: .dateTime.month().day().hour().minute()) }.width(115)
+            TableColumn("Download") { speed($0.downloadMbps, $0.downloadRange) }.width(115)
+            TableColumn("Upload") { speed($0.uploadMbps, $0.uploadRange) }.width(115)
+            TableColumn("Ping") { Text("\(Int($0.pingMs.rounded())) ms").monospacedDigit() }.width(55)
         }
         .overlay { if model.history.tests.isEmpty { empty("No Speed Tests Yet", "Finished tests are saved here.") } }
+    }
+
+    private func speed(_ average: Double, _ range: SpeedRange?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(mbps(average) + " Mbps")
+            if let range {
+                Text("\(mbps(range.lowest)) to \(mbps(range.peak))").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel("Lowest \(mbps(range.lowest)), peak \(mbps(range.peak))")
+                    .help("Lowest and peak speed during the test")
+            }
+        }
+        .monospacedDigit()
     }
 
     private func empty(_ title: String, _ detail: String) -> some View {
@@ -216,6 +228,7 @@ struct SettingsView: View {
                 }
             }
             Section("App") {
+                choice("Speed Test length", $model.config.testLength)
                 choice("Speed Test theme", $model.config.windowDesign)
                 choice("Appearance", $model.config.theme)
                 Toggle("Open at login", isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))

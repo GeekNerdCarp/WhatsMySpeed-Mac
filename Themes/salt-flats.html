@@ -132,7 +132,7 @@ nav button[aria-current="page"]::after{content:"";position:absolute;left:0;right
     <div id="heroR" class="hero hide"><div class="lab" id="labR"></div><div class="big" id="bigR"></div></div>
     <div id="foot">
       <div id="left">
-        <p id="note">Takes about 20 seconds and can use 2 GB or more on a fast connection.</p>
+        <p id="note"></p>
         <div class="stat hide" id="sPing"><div class="k">Ping</div><div class="v"><b>26</b><u>ms</u></div></div>
         <div class="stat j hide" id="sJit"><div class="k">Jitter</div><div class="v"><b>2.1</b><u>ms</u></div></div>
         <p id="prov" class="hide">Tested with Cloudflare</p>
@@ -179,7 +179,6 @@ function setWords(el,s){if(el._k==='w|'+s)return;el._k='w|'+s;el.textContent=s}
 function setText(el,t){if(el.textContent!==t)el.textContent=t}
 
 /* ---------- data ---------- */
-var NOTE='Takes about 20 seconds and can use 2 GB or more on a fast connection.';
 var app={phase:null,fraction:0,ping:null,jitter:null,download:null,upload:null,server:null,error:null};
 var T={lat:0,dl:0,ul:0}, C={lat:0,dl:0,ul:0};
 var V={phase:'ready',mir:false,dir:1,dusk:0,dawn:1,split:false,lamps:3,go:false,busy:false,id:0,bob:0};
@@ -250,7 +249,7 @@ function paint(){
   var known=app.ping!=null&&ph!=='ready'&&ph!=='latency';
   var note=$('#note');
   note.classList.toggle('hide',ph!=='ready');
-  setText(note,(ph==='ready'&&app.error)?String(app.error):NOTE);
+  setText(note,(ph==='ready'&&app.error)?String(app.error):String(app.note||''));
   $('#sPing').classList.toggle('hide',!known);
   $('#sJit').classList.toggle('hide',!(known&&app.jitter!=null));
   if(known){setText($('#sPing').querySelector('b'),fmtInt(app.ping));if(app.jitter!=null)setText($('#sJit').querySelector('b'),fmtJit(app.jitter))}
@@ -307,7 +306,7 @@ window.wms={update:function(st){
   if(['ready','latency','download','upload','done'].indexOf(ph)<0)ph='ready';
   app.phase=ph;app.fraction=clamp(num(st.fraction)||0);
   app.ping=num(st.ping);app.jitter=num(st.jitter);app.download=num(st.download);app.upload=num(st.upload);
-  app.server=st.server==null?null:String(st.server);app.error=st.error==null||st.error===''?null:String(st.error);
+  app.note=st.note;app.server=st.server==null?null:String(st.server);app.error=st.error==null||st.error===''?null:String(st.error);
   setTargets();
   if(first)direct(ph,true);
   else if(V.busy){/* scene is mid-turn; it resyncs when finished */}

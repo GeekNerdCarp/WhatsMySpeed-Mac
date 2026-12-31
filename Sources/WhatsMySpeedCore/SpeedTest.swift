@@ -10,6 +10,9 @@ public struct TestProgress {
     public var jitterMs: Double?
     public var downloadMbps: Double?
     public var uploadMbps: Double?
+    /// Set when a phase finishes.
+    public var downloadRange: SpeedRange?
+    public var uploadRange: SpeedRange?
     public var server = "Cloudflare"
     public init() {}
 }
@@ -28,7 +31,7 @@ public struct SpeedTest {
     static let pingCount = 8
     static let streams = 4
 
-    public init() {}
+    public init(phaseSeconds: Double = 8) { self.phaseSeconds = phaseSeconds }
 
     public func run(onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
         var progress = TestProgress()
@@ -45,7 +48,7 @@ public struct SpeedTest {
 
         progress.phase = .download
         progress.fraction = 0
-        progress.downloadMbps = try await measure(upload: false) { fraction, mbps in
+        (progress.downloadMbps, progress.downloadRange) = try await measure(upload: false) { fraction, mbps in
             progress.fraction = fraction
             progress.downloadMbps = mbps
             onProgress(progress)
@@ -55,7 +58,7 @@ public struct SpeedTest {
 
         progress.phase = .upload
         progress.fraction = 0
-        progress.uploadMbps = try await measure(upload: true) { fraction, mbps in
+        (progress.uploadMbps, progress.uploadRange) = try await measure(upload: true) { fraction, mbps in
             progress.fraction = fraction
             progress.uploadMbps = mbps
             onProgress(progress)
@@ -85,6 +88,10 @@ public struct SpeedTest {
             let (_, response) = try await session.data(from: url, delegate: timing)
             let total = Date().timeIntervalSince(started)
             let http = response as? HTTPURLResponse
+            if http?.statusCode == 429 {
+                throw SpeedTestError(message: rateLimitMessage(
+                    retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)))
+            }
             if let status = http?.statusCode, status >= 400 {
                 throw SpeedTestError(message: "The speed test server replied with HTTP \(status).")
             }
@@ -106,7 +113,7 @@ public struct SpeedTest {
         }
     }
 
-    private func measure(upload: Bool, _ update: (Double, Double) -> Void) async throws -> Double {
+    private func measure(upload: Bool, _ update: (Double, Double) -> Void) async throws -> (Double, SpeedRange?) {
         let counter = ByteCounter()
         var workers: [StreamWorker] = []
         defer { workers.forEach { $0.stop() } }
@@ -142,7 +149,7 @@ public struct SpeedTest {
         guard counter.value > 0 else {
             throw SpeedTestError(message: upload ? "No data could be uploaded." : "No data was downloaded.")
         }
-        return meter.average
+        return (meter.average, meter.range)
     }
 
     static var sessionConfiguration: URLSessionConfiguration {
@@ -185,6 +192,8 @@ struct ThroughputMeter {
     /// The live speed for display: `tick`'s estimate with the lurches between readings taken out.
     private(set) var shown = 0.0
     private var settling = 0.0
+    /// The slowest and fastest half second or so since the warm-up.
+    private(set) var range: SpeedRange?
     private var smoothed = 0.0
     private var lastElapsed = 0.0
     private var lastBytes: Int64 = 0
@@ -198,6 +207,9 @@ struct ThroughputMeter {
     mutating func tick(elapsed: Double, bytes: Int64) -> Double {
         let step = elapsed - lastElapsed
         let rate = estimate(elapsed: elapsed, bytes: bytes)
+        if elapsed >= warmup {
+            range = SpeedRange(lowest: min(range?.lowest ?? smoothed, smoothed), peak: max(range?.peak ?? smoothed, smoothed))
+        }
         let gain = 1 - exp(-step / 0.25)
         settling += (rate - settling) * gain
         shown += (settling - shown) * gain
@@ -268,6 +280,7 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
     private var stopped = false
     private var failureMessage: String?
     private var status = 0
+    private var retryAfter: Double?
     private var rateRetries = 0
     private var errorRetries = 0
 
@@ -308,7 +321,9 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let http = response as? HTTPURLResponse
+        status = http?.statusCode ?? 0
+        retryAfter = http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
         completionHandler(.allow)
     }
 
@@ -331,7 +346,7 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
             rateRetries += 1
             rateRetries <= 2
                 ? start(after: Double(rateRetries) * 0.4)
-                : fail("The speed test server is limiting requests. Try again in a few minutes.")
+                : fail(rateLimitMessage(retryAfter: retryAfter))
         } else if finishedStatus >= 400 {
             fail("The speed test server replied with HTTP \(finishedStatus).")
         } else {
@@ -342,4 +357,11 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
     }
 
     private func fail(_ message: String) { lock.withLock { failureMessage = message } }
+}
+
+/// Cloudflare says how long a connection has to wait once it has used its allowance, often close to an hour.
+func rateLimitMessage(retryAfter seconds: Double?) -> String {
+    guard let seconds, seconds > 0 else { return "The speed test server is limiting requests. Try again later." }
+    let minutes = Int((seconds / 60).rounded(.up))
+    return "The speed test server is limiting requests. Try again in \(minutes) minute\(minutes == 1 ? "" : "s")."
 }
