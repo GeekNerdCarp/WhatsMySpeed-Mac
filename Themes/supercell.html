@@ -244,7 +244,8 @@ document.addEventListener("click",function(e){
   var b=e.target.closest&&e.target.closest("[data-act]"); if(!b)return; var a=b.getAttribute("data-act");
   if(a==="run"||a==="cancel"||a==="history"||a==="settings"||a==="about"||a==="close"||a==="minimize")post(a);
 });
-document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&busy()){e.preventDefault();post("cancel");} });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&busy()){e.preventDefault();post("cancel");}
+  var a=document.activeElement; if(e.key==="Enter"&&(a===document.body||a===document.getElementById("btn"))){e.preventDefault(); if(!busy()&&!e.repeat)post("run");} });   // Return starts a test and never stops one
 document.addEventListener("mousedown",function(e){ if(e.button===0&&!(e.target.closest&&e.target.closest("button")))post("drag"); });
 document.addEventListener("contextmenu",function(e){e.preventDefault()});
 document.addEventListener("selectstart",function(e){e.preventDefault()});
