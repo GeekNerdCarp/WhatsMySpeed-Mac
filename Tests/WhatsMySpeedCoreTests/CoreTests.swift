@@ -70,7 +70,7 @@ final class CoreTests: XCTestCase {
         config.theme = .dark
         config.windowDesign = .fiber
         config.testLength = .extended
-        config.testService = .librespeed
+        config.testServer = .detroit
         config.meterStyle = .trace
         config.mlabAllowed = true
         config.widgetColor = .rose
@@ -177,6 +177,26 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(TestService.apple.candidates(mlabAllowed: true), [.apple])
     }
 
+    func testServerAndServiceStayInStep() throws {
+        var config = Config()
+        config.testServer = .columbus
+        XCTAssertEqual(config.testService, .mlab)
+        config.testServer = .detroit
+        XCTAssertEqual(config.testService, .librespeed)
+        config.testServer = .automatic
+        XCTAssertEqual(config.testService, .librespeed)
+        config.testServer = .indianapolis
+        config.testService = .cloudflare
+        XCTAssertEqual(config.testServer, .automatic)
+        let mixed = try JSONDecoder().decode(Config.self, from: Data(#"{"test_service":"apple","test_server":"mlab/Columbus"}"#.utf8))
+        XCTAssertEqual(mixed.testService, .apple)
+        XCTAssertEqual(mixed.testServer, .automatic)
+        for server in TestServer.allCases where server != .automatic {
+            XCTAssertFalse(server.city.isEmpty)
+            XCTAssertEqual(server.mlabSite != nil, server.service == .mlab, server.rawValue)
+        }
+    }
+
     func testNextServiceTakesOver() async throws {
         var tried: [TestService] = []
         let used = try await SpeedTest.firstWorking([.cloudflare, .apple, .librespeed]) { service in
@@ -263,8 +283,9 @@ final class CoreTests: XCTestCase {
     func testLiveSpeedTest() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_SPEED_TEST"] == "1")
         let service = TestService(rawValue: ProcessInfo.processInfo.environment["SERVICE"] ?? "cloudflare")!
+        let server = TestServer(rawValue: ProcessInfo.processInfo.environment["SERVER"] ?? "automatic")!
         var updates: [TestProgress] = []
-        let result = try await SpeedTest(service: service).run { updates.append($0) }
+        let result = try await SpeedTest(service: server.service ?? service, server: server).run { updates.append($0) }
         print("LIVE updates", updates.count, updates.enumerated().filter { $0.offset % 25 == 0 }.map {
             "\($0.element.phase) \(Int($0.element.fraction * 100))% \(Int($0.element.phase == .upload ? $0.element.uploadMbps ?? 0 : $0.element.downloadMbps ?? 0))" })
         print("LIVE", result)

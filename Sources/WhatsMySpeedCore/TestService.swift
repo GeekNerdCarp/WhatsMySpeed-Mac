@@ -35,13 +35,14 @@ extension SpeedTest {
     nonisolated(unsafe) private static var cloudflareBlockedUntil = Date.distantPast
 
     /// Runs the test with the first service that works, starting over with the next when one fails.
-    public static func run(_ services: [TestService], length: TestLength,
+    public static func run(_ services: [TestService], server: TestServer = .automatic, length: TestLength,
                            onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
         let blocked = blockLock.withLock { cloudflareBlockedUntil > Date() }
         let usable = services.count > 1 && blocked ? services.filter { $0 != .cloudflare } : services
         return try await firstWorking(usable) { service in
             do {
-                return try await SpeedTest(service: service, phaseSeconds: service.phaseSeconds(length)).run(onProgress: onProgress)
+                return try await SpeedTest(service: service, server: server, phaseSeconds: service.phaseSeconds(length))
+                    .run(onProgress: onProgress)
             } catch let error as SpeedTestError where service == .cloudflare && error.retryAfter != nil {
                 blockLock.withLock { cloudflareBlockedUntil = Date().addingTimeInterval(error.retryAfter!) }
                 throw error
@@ -79,12 +80,13 @@ struct LibreSpeedServer: Decodable {
 }
 
 enum LibreSpeed {
-    /// The public servers that answer, fastest reply first.
-    static func nearest() async throws -> [TestEndpoint] {
+    /// The public servers that answer, fastest reply first. A chosen city can have more than one.
+    static func nearest(_ server: TestServer = .automatic) async throws -> [TestEndpoint] {
         let session = URLSession(configuration: SpeedTest.sessionConfiguration)
         defer { session.invalidateAndCancel() }
         let (data, _) = try await session.data(from: URL(string: "https://librespeed.org/backend-servers/servers.php")!)
-        let endpoints = try JSONDecoder().decode([LibreSpeedServer].self, from: data).compactMap(\.endpoint)
+        let endpoints = try JSONDecoder().decode([LibreSpeedServer].self, from: data)
+            .filter { server == .automatic || $0.place.hasPrefix(server.city + ",") }.compactMap(\.endpoint)
         let timed = await withTaskGroup(of: (TestEndpoint, Double)?.self) { group in
             for endpoint in endpoints {
                 group.addTask {
@@ -173,6 +175,7 @@ final class AppleTest {
 /// https://github.com/m-lab/ndt-server/blob/main/spec/ndt7-protocol.md
 final class NDTStream: NSObject, URLSessionWebSocketDelegate {
     struct Server: Decodable {
+        let machine: String
         struct Place: Decodable { let city: String? }
         let location: Place?
         let urls: [String: String]
@@ -198,10 +201,12 @@ final class NDTStream: NSObject, URLSessionWebSocketDelegate {
     /// In milliseconds, as the server's end of the connection sees it.
     var latency: (ping: Double, jitter: Double)? { lock.withLock { roundTrip } }
 
-    static func nearest() async throws -> [Server] {
+    static func nearest(_ server: TestServer = .automatic) async throws -> [Server] {
         let session = URLSession(configuration: SpeedTest.sessionConfiguration)
         defer { session.invalidateAndCancel() }
-        let url = URL(string: "https://locate.measurementlab.net/v2/nearest/ndt/ndt7?client_name=whatsmyspeed-macos")!
+        let site = server.mlabSite
+        let near = site.map { "&lat=\($0.latitude)&lon=\($0.longitude)" } ?? ""
+        let url = URL(string: "https://locate.measurementlab.net/v2/nearest/ndt/ndt7?client_name=whatsmyspeed-macos" + near)!
         let (data, response) = try await session.data(from: url)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 204 || status == 429 {
@@ -210,7 +215,11 @@ final class NDTStream: NSObject, URLSessionWebSocketDelegate {
         guard let servers = try? JSONDecoder().decode(Nearest.self, from: data).results, !servers.isEmpty else {
             throw SpeedTestError(message: "M-Lab has no test server available right now.")
         }
-        return servers
+        guard let site else { return servers }
+        // It answers with the nearest few, which can be in other cities.
+        let chosen = servers.filter { $0.machine.contains("-\(site.code)") }
+        if chosen.isEmpty { throw server.unavailable }
+        return chosen
     }
 
     init(url: URL, upload: Bool) {

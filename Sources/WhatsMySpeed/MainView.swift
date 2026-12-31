@@ -234,6 +234,7 @@ struct SettingsView: View {
             }
             Section("App") {
                 choice("Speed Test service", $model.config.testService)
+                choice("Speed Test server", $model.config.testServer)
                 choice("Speed Test length", $model.config.testLength)
                 choice("Theme", $model.config.windowDesign)
                 choice("Appearance", $model.config.theme)

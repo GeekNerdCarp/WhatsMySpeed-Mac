@@ -72,7 +72,13 @@ public struct Config: Codable, Equatable {
     public var windowDesign = WindowDesign.standard
     public var meterStyle = MeterStyle.plain
     public var testLength = TestLength.standard
-    public var testService = TestService.automatic
+    /// A chosen server belongs to one service, so changing either keeps the other in step.
+    public var testService = TestService.automatic {
+        didSet { if let service = testServer.service, service != testService { testServer = .automatic } }
+    }
+    public var testServer = TestServer.automatic {
+        didSet { if let service = testServer.service, service != testService { testService = service } }
+    }
     /// The user agreed that M-Lab publishes their IP address with each result.
     public var mlabAllowed = false
     public var widgetColor = MeterColor.auto
@@ -84,7 +90,7 @@ public struct Config: Codable, Equatable {
         case networkAdapter = "network_adapter", networkAdapterName = "network_adapter_name"
         case labelStyle = "label_style", layout, theme, widgetColor = "widget_color"
         case windowDesign = "window_design", testLength = "test_length"
-        case meterStyle = "meter_style", testService = "test_service", mlabAllowed = "mlab_allowed"
+        case meterStyle = "meter_style", testService = "test_service", testServer = "test_server", mlabAllowed = "mlab_allowed"
         case historyEnabled = "history_enabled"
     }
 
@@ -110,6 +116,8 @@ public struct Config: Codable, Equatable {
         meterStyle = read(.meterStyle, meterStyle)
         testLength = read(.testLength, testLength)
         testService = read(.testService, testService)
+        testServer = read(.testServer, testServer)
+        if let service = testServer.service, service != testService { testServer = .automatic }
         mlabAllowed = read(.mlabAllowed, mlabAllowed)
         windowDesign = read(.windowDesign, windowDesign)
         widgetColor = read(.widgetColor, widgetColor)

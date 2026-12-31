@@ -24,6 +24,9 @@ a speed test service when you run a test:
 - **M-Lab** publishes every result with your public IP address, so the app asks before the first test. It measures a
   single connection, which reads low on fast lines. Once you have agreed, Automatic can also use it as a last resort.
 
+You can also pick a city, such as Columbus or Detroit, under Speed Test server in Settings. Those tests use M-Lab or
+LibreSpeed; Cloudflare and Apple choose their own locations.
+
 Choose how long a test runs in Settings. On a fast connection a Quick test can use 2 GB or more, Standard 3.5 GB
 and Extended 7 GB.
 

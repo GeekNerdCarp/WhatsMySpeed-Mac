@@ -71,6 +71,16 @@ extension TestService: Named {
     }
 }
 
+extension TestServer: Named {
+    var title: String {
+        switch service {
+        case .librespeed: return "\(name) (LibreSpeed)"
+        case .mlab: return "\(name) (M-Lab)"
+        default: return "Automatic"
+        }
+    }
+}
+
 extension TestLength: Named {
     var title: String { "\(rawValue.capitalized) (\(Int(phaseSeconds)) seconds each way)" }
 }

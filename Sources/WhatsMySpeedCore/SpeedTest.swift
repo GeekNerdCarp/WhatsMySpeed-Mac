@@ -41,6 +41,7 @@ struct TestEndpoint {
 /// Runs a speed test with one service. URLSession applies the Mac's proxy settings.
 public struct SpeedTest {
     public var service = TestService.cloudflare
+    public var server = TestServer.automatic
     public var phaseSeconds = 8.0
     public var warmupSeconds = 2.0
     public var gapSeconds = 1.5
@@ -48,8 +49,9 @@ public struct SpeedTest {
     static let pingCount = 8
     static let streams = 4
 
-    public init(service: TestService = .cloudflare, phaseSeconds: Double = 8) {
+    public init(service: TestService = .cloudflare, server: TestServer = .automatic, phaseSeconds: Double = 8) {
         self.service = service
+        self.server = server
         self.phaseSeconds = phaseSeconds
     }
 
@@ -63,8 +65,9 @@ public struct SpeedTest {
             progress.server = "LibreSpeed"
             progress.phaseSeconds = phaseSeconds
             onProgress(progress)
-            var failure: Error = SpeedTestError(message: "No LibreSpeed server is available right now.")
-            for endpoint in try await LibreSpeed.nearest().prefix(3) {
+            var failure: Error = server == .automatic
+                ? SpeedTestError(message: "No LibreSpeed server is available right now.") : server.unavailable
+            for endpoint in try await LibreSpeed.nearest(server).prefix(3) {
                 do { return try await run(endpoint, onProgress) } catch {
                     try Task.checkCancellation()
                     failure = error
@@ -249,10 +252,10 @@ public struct SpeedTest {
         progress.phaseSeconds = phaseSeconds
         onProgress(progress)
         var failure: Error = SpeedTestError(message: "M-Lab has no test server available right now.")
-        for server in try await NDTStream.nearest() {
+        for server in try await NDTStream.nearest(self.server) {
             guard let download = server.urls["wss:///ndt/v7/download"].flatMap(URL.init),
                   let upload = server.urls["wss:///ndt/v7/upload"].flatMap(URL.init) else { continue }
-            if let city = server.location?.city, !city.isEmpty { progress.server = "M-Lab (\(city))" }
+            if let city = self.server == .automatic ? server.location?.city : self.server.name, !city.isEmpty { progress.server = "M-Lab (\(city))" }
             do {
                 progress.phase = .download
                 (progress.downloadMbps, progress.downloadRange) = try await stream(download, upload: false) { fraction, mbps, latency in

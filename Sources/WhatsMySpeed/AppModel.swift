@@ -106,11 +106,12 @@ final class AppModel: ObservableObject {
         downloadTrace = []
         uploadTrace = []
         let services = config.testService.candidates(mlabAllowed: config.mlabAllowed)
+        let server = config.testServer
         progress = TestProgress()
         progress?.phaseSeconds = services[0].phaseSeconds(length)
         testTask = Task {
             do {
-                let result = try await SpeedTest.run(services, length: length) { update in
+                let result = try await SpeedTest.run(services, server: server, length: length) { update in
                     Task { @MainActor in if self.isTesting { self.record(update) } }
                 }
                 progress = result

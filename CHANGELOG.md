@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Choose where a speed test runs: pick a city under Speed Test server in Settings or the menu. Columbus, Indianapolis and
+  Chicago use M-Lab. Detroit, Grand Rapids, Chicago, New York and 15 more use LibreSpeed.
+- Picking a city also picks its service. If that city's server is down, the test says so instead of using another one.
+
 ## 1.3.0
 
 - Themes now cover the whole window: History, Settings and About match the speed test. Pick one under Theme in Settings

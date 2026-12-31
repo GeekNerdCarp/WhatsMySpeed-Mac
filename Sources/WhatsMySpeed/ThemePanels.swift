@@ -101,6 +101,7 @@ final class ThemePanels {
             ]),
             ("App", [
                 choice("test_service", "Speed Test service", \.testService),
+                choice("test_server", "Speed Test server", \.testServer),
                 choice("test_length", "Speed Test length", \.testLength),
                 choice("window_design", "Theme", \.windowDesign),
                 // Only the standard window has a light and a dark look.
