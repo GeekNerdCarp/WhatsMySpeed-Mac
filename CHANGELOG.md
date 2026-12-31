@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Five more looks for the Speed Test window: Rose Window, Supercell, One Bit, Quiz Show and Liquid.
+- Five more looks for the Speed Test window: Rose Window, Supercell, One Bit, Quiz Show and Aluminum.
 - Four looks for the menu bar: Dash Gauges, Trace, Pocket LCD and Salt Flats Racer. Pick one in Settings or from Menu
   Bar Style in the menu.
 - Speed tests have backups. When Cloudflare is busy or limits requests, the test moves on to Apple's network test, then

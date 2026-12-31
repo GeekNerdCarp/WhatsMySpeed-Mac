@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Speed Test</title>
+<meta name="viewport" content="width=720,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:720px;height:640px;overflow:hidden;overscroll-behavior:none;background:transparent}
+body{font-family:-apple-system,"SF Pro Display","SF Pro Text",BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#f5f5f7;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#win{position:absolute;left:0;top:0;width:720px;height:640px;border-radius:26px;background:#000;overflow:hidden;-webkit-mask-image:-webkit-radial-gradient(white,black)}
+#win:before{content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:26px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.08);pointer-events:none;z-index:9}
+canvas{position:absolute;left:0;top:24px;width:720px;height:360px;display:block;-webkit-mask-image:radial-gradient(ellipse 52% 50% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 52% 50% at 50% 50%,#000 62%,transparent 100%)}
+button{font:inherit;color:inherit;background:none;border:0;-webkit-appearance:none;appearance:none;cursor:default}
+.lights{position:absolute;left:12px;top:12px;display:flex;z-index:5}
+.lights button{width:20px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights button:nth-child(1) i{background:#ff5f57}.lights button:nth-child(2) i{background:#febc2e}.lights button:nth-child(3) i{background:#28c840}
+.lights button:focus-visible{outline:2px solid rgba(10,132,255,.7);outline-offset:0}
+nav{position:absolute;top:19px;left:0;right:0;display:flex;justify-content:center;font-size:13px;letter-spacing:-.006em;z-index:5}
+nav button{color:#86868b;padding:2px 13px;line-height:18px;transition:color .2s;border-radius:6px}
+nav button:hover{color:#d2d2d7}
+nav button[aria-current]{color:#f5f5f7;font-weight:500}
+.lab{position:absolute;left:0;right:0;top:386px;text-align:center;font-size:17px;font-weight:500;letter-spacing:-.016em;color:#86868b;display:flex;align-items:center;justify-content:center;height:22px}
+.lab b,.lab2 b{width:7px;height:7px;border-radius:50%;background:#f5f5f7;display:block;margin-right:8px;transition:background .4s,box-shadow .4s}
+#win[data-phase=upload] .lab b{background:#ff9f0a;box-shadow:0 0 8px rgba(255,159,10,.7)}
+#win[data-phase=download] .lab b,#win[data-phase=done] .lab b{box-shadow:0 0 8px rgba(255,255,255,.5)}
+.fig{position:absolute;left:0;right:0;top:404px;text-align:center;font-size:124px;line-height:124px;height:124px;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
+ background:linear-gradient(180deg,#ffffff 8%,#f5f5f7 46%,#a1a1a6 112%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;white-space:nowrap;padding:0 14px 0 6px}
+.unit{position:absolute;left:0;right:0;top:530px;text-align:center;font-size:19px;font-weight:500;letter-spacing:-.012em;color:#86868b;height:24px}
+.note{position:absolute;left:130px;right:130px;top:430px;text-align:center;font-size:21px;line-height:28px;font-weight:500;letter-spacing:-.018em;color:#a1a1a6;overflow:hidden;max-height:120px;overflow-wrap:anywhere}
+.note.long{font-size:17px;line-height:23px}
+.stats{position:absolute;left:34px;bottom:30px;font-size:13px;line-height:20px;color:#86868b;letter-spacing:-.006em;white-space:nowrap}
+.stats b{color:#f5f5f7;font-weight:600;font-variant-numeric:tabular-nums;margin:0 1px}
+.srv{position:absolute;right:30px;bottom:30px;width:176px;text-align:right;font-size:13px;line-height:20px;color:#86868b;letter-spacing:-.006em;overflow:hidden;max-height:40px;overflow-wrap:anywhere}
+#go{position:absolute;left:276px;bottom:28px;width:168px;height:44px;border-radius:22px;background:#0071e3;color:#fff;font-size:17px;font-weight:500;letter-spacing:-.016em;transition:background .25s,transform .15s,color .25s;z-index:6}
+#go:hover{background:#0077ed}#go:active{background:#006edb;-webkit-transform:scale(.97);transform:scale(.97)}
+#win[data-phase=latency] #go,#win[data-phase=download] #go,#win[data-phase=upload] #go{background:rgba(255,255,255,.14);color:#f5f5f7}
+#win[data-phase=latency] #go:hover,#win[data-phase=download] #go:hover,#win[data-phase=upload] #go:hover{background:rgba(255,255,255,.2)}
+#go:focus-visible,nav button:focus-visible{outline:3px solid rgba(10,132,255,.65);outline-offset:3px}
+.rdy,.tst,.dn{transition:opacity .5s}
+#win:not([data-phase=ready]) .rdy{opacity:0;pointer-events:none}
+#win[data-phase=ready] .tst{opacity:0}
+#win:not([data-phase=done]) .dn{opacity:0}
+#pair{position:absolute;left:0;right:0;top:386px;height:160px;display:flex;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s}
+#win[data-phase=done] #pair{opacity:1}
+#win[data-phase=done] .lab,#win[data-phase=done] .fig,#win[data-phase=done] .unit{opacity:0}
+.col{text-align:center}.col+.col{margin-left:34px}
+.lab2{font-size:17px;font-weight:500;letter-spacing:-.016em;color:#86868b;display:flex;align-items:center;justify-content:center;height:22px}
+.lab2 b{box-shadow:0 0 8px rgba(255,255,255,.5)}
+.col.up .lab2 b{background:#ff9f0a;box-shadow:0 0 8px rgba(255,159,10,.7)}
+.fig2{font-size:92px;line-height:92px;height:96px;padding:0 10px 0 4px;margin-top:6px;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff 8%,#f5f5f7 46%,#a1a1a6 112%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.unit2{font-size:19px;font-weight:500;letter-spacing:-.012em;color:#86868b;margin-top:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="win" data-phase="ready">
+  <canvas id="gl"></canvas>
+  <div class="lights"><button type="button" id="bClose" aria-label="Close window" tabindex="-1"><i></i></button><button type="button" id="bMin" aria-label="Minimize window" tabindex="-1"><i></i></button><button type="button" id="bZoom" aria-label="Zoom window (unavailable)" tabindex="-1"><i></i></button></div>
+  <nav aria-label="Sections"><button type="button" aria-current="page">Speed Test</button><button type="button" data-a="history">History</button><button type="button" data-a="settings">Settings</button><button type="button" data-a="about">About</button></nav>
+  <div class="note rdy" id="note"></div>
+  <div class="lab tst"><b></b><span id="what">Download</span></div>
+  <div class="fig tst" id="num"></div>
+  <div class="unit tst" id="unit">Mbps</div>
+  <div class="stats tst" id="stats"><div>Ping <b id="vp">0</b> ms</div><div>Jitter <b id="vj">0.0</b> ms</div></div>
+  <div id="pair" aria-live="off"><div class="col"><div class="lab2"><b></b>Download</div><div class="fig2" id="pdl"></div><div class="unit2">Mbps</div></div><div class="col up"><div class="lab2"><b></b>Upload</div><div class="fig2" id="pul"></div><div class="unit2">Mbps</div></div></div>
+  <div class="srv dn" id="srv"></div>
+  <button type="button" id="go">Run Speed Test</button>
+</div>
+
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}
+</script>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 uRes;uniform float uTime,uGap,uL,uUp,uLu2,uBeat;
+#define PI 3.14159265
+#define FLOORY -.2
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float sdRB(vec2 p,vec2 b,vec4 r){r.xy=(p.x>0.)?r.xy:r.zw;r.x=(p.y>0.)?r.x:r.y;vec2 q=abs(p)-b+r.x;return min(max(q.x,q.y),0.)+length(max(q,0.))-r.x;}
+float G(){return .0045+.46*pow(uGap,1.3);}
+float gSlab;
+float map(vec3 p,out float m){
+  float g=G();
+  float r=length(p.xz);
+  // lower half: wider, soft bottom, thin chamfer at the seam
+  float dl=sdRB(vec2(r-.53,p.y+.10),vec2(.53,.10),vec4(0.,.075,0.,0.));
+  dl=max(dl,(r+p.y-1.06+.028)*.70710678);
+  // upper half: soft crown, thin chamfer at the seam
+  vec2 pq=vec2(r-.5,p.y-g-.10);
+  float du=sdRB(pq,vec2(.5,.10),vec4(.085,0.,0.,0.));
+  du=max(du,(r-(p.y-g)-1.0+.028)*.70710678);
+  // one small index notch on the rim that turns with the lid
+  // the light itself, a thin disc inside the seam
+  gSlab=length(vec2(r-1.0,(p.y-g*.5)*.6));
+  float d=dl;m=1.;
+  if(du<d){d=du;m=2.;}
+  return d;
+}
+float mapd(vec3 p){float m;return map(p,m);}
+vec3 nrm(vec3 p){vec2 e=vec2(.0006,-.0006);return normalize(e.xyy*mapd(p+e.xyy)+e.yyx*mapd(p+e.yyx)+e.yxy*mapd(p+e.yxy)+e.xxx*mapd(p+e.xxx));}
+vec3 lcol(){return mix(vec3(.80,.90,1.),vec3(1.,.50,.09),uUp);}
+float E(){return uL*(.88+.12*sin(uTime*2.1))+uBeat;}
+// ---------- studio: broad soft boxes that roll slowly over the metal
+float lobe(float x,float w){return exp(-x*x/(w*w));}
+float adiff(float a,float b){return atan(sin(a-b),cos(a-b));}
+vec3 env(vec3 d,float rough){
+  float az=atan(d.z,d.x)-uTime*.07;
+  float y=d.y;
+  float c=.05+.07*smoothstep(-.3,.8,y);
+  c+=smoothstep(.55-rough,.97,y)*.85;                                   // overhead box
+  c+=lobe(adiff(az,-1.15),.42+rough*.9)*smoothstep(-.15,.45,y)*(1.-smoothstep(.8,1.,y))*1.15; // big left box
+  c+=lobe(adiff(az,2.05),.16+rough*.9)*smoothstep(-.1,.3,y)*(1.-smoothstep(.55,.95,y))*2.4;   // thin right strip
+  c+=lobe(adiff(az,.45),.7+rough)*smoothstep(-.1,.4,y)*.22;               // soft fill
+  if(y<0.)c*=mix(1.,.15,smoothstep(0.,-.4,y));
+  return vec3(c)*vec3(.99,1.,1.01);
+}
+float sshadow(vec3 ro,vec3 rd){
+  float res=1.,t=.03;
+  for(int i=0;i<28;i++){float h=mapd(ro+rd*t);res=min(res,7.*h/t);t+=clamp(h,.02,.25);if(res<.002||t>4.)break;}
+  return clamp(res,0.,1.);
+}
+vec3 shade(vec3 p,vec3 n,vec3 rd,float m){
+  float g=G();float r=length(p.xz);
+  vec3 lc=lcol();float L=E();
+  if(m==5.){
+    float f=clamp(p.y/max(g,.004),0.,1.);
+    return lc*L*(.2+1.7*pow(1.-f,1.3));
+  }
+  float seamD=(m==1.)?-p.y:(p.y-g);          // distance from the seam plane
+  float pol=(1.-smoothstep(.022,.036,seamD))*smoothstep(.88,.98,r); // diamond-cut chamfer
+  vec3 F0=vec3(.92,.925,.93);
+  float sideness=smoothstep(.3,.9,length(n.xz));
+  float rough=mix(.30,.16,sideness);rough=mix(rough,.025,pol);
+  vec3 refl=reflect(rd,n);
+  vec3 tang=normalize(vec3(-p.z,0.,p.x)+1e-5);
+  float spread=mix(.95,.45,sideness)*(1.-pol);
+  vec3 acc=vec3(0.);float ws=0.;
+  for(int i=-4;i<=4;i++){float o=float(i)/4.;float w=exp(-o*o*1.2);acc+=w*env(normalize(refl+tang*o*spread),rough);ws+=w;}
+  acc/=ws;
+  float fres=pow(1.-max(dot(n,-rd),0.),5.);
+  vec3 col=acc*(F0+(1.-F0)*fres*.4);
+  // satin body so the metal never goes to black
+  col+=F0*.03*(.4+.6*max(n.y,0.));
+  // shadow of the lid on the ledge / contact darkening in the seam
+  float ao=clamp(1.-(.05-mapd(p+n*.05))*3.,.0,1.);
+  col*=mix(.45,1.,ao);
+  // seam light
+  float up=smoothstep(.2,.9,-n.y)*(m==2.?1.:0.);                 // underside of the lid
+  float ledge=(m==1.&&n.y>.8&&p.y>-.003)?1.:0.;                  // top of the base
+  float inside=smoothstep(.985,.93,r);
+  float rim=exp(-max(r-.985,0.)*10.);
+  col*=mix(1.,exp(-max(.985-r,0.)*(2.5+14.*g/(g+.08)))*exp(-max(r-1.,0.)*3.),ledge);
+  col+=lc*L*ledge*(.01+1.3*exp(-max(.985-r,0.)*5.)*exp(-max(r-.985,0.)*16.))*(g>.02?1.:.15+g*40.);
+  col+=lc*L*up*(.5+.9*smoothstep(.2,1.,r))*(g>.02?1.:.15+g*40.);
+  float dy=abs(p.y-g*.5);
+  col+=lc*L*exp(-dy*6./(.45+g*2.))*smoothstep(.55,1.,r)*sideness*.22;   // spill on the walls
+  return col;
+}
+float trace(vec3 ro,vec3 rd,out float m,out vec3 glow){
+  glow=vec3(0.);float t=2.4;vec3 lc=lcol();float L=E();
+  for(int i=0;i<120;i++){
+    vec3 p=ro+rd*t;float d=map(p,m);
+    float ds=max(gSlab,0.);
+    float gg=G();float rr=length(p.xz);
+    glow+=lc*L*.050*exp(-ds*ds*55.)*d*(.4+gg*3.)*.5;
+    if(p.y>-.004&&p.y<gg+.004&&rr<1.1){
+      float yy=clamp(p.y/max(gg,.004),0.,1.);
+      float prof=exp(-pow((yy-.5)*2.,2.)*1.6);               // core of the seam, fading to the metal
+      float dep=max(.99-rr,0.);
+      float dens=exp(-dep*2.6)*smoothstep(1.1,.97,rr)*prof;
+      glow+=lc*L*dens*(9./(gg+.014))*.0035*d*.9;
+    }
+    if(d<.0005*t)return t;
+    t+=(p.y<gg+.05&&p.y>-.05&&rr<1.1)?min(d*.9,.02+gg*.5):d*.9;if(t>9.)break;
+  }
+  return -1.;
+}
+vec3 floorCol(vec3 ro,vec3 rd,float tf,bool refl){
+  vec3 pf=ro+rd*tf;float rf=length(pf.xz);
+  vec3 lc=lcol();float L=E();float g=G();
+  float d0=mapd(pf+vec3(0.,.04,0.));
+  float occ=smoothstep(.0,.55,d0);
+  vec3 kd=normalize(vec3(-.45,.8,.35));
+  float sh=refl?1.:sshadow(pf+vec3(0.,.01,0.),kd);
+  vec3 col=vec3(.030)*(.45+.55*sh)*occ+vec3(.012)*occ;
+  float spread=7.5-3.2*clamp(g/.56,0.,1.);
+  float pool=exp(-max(rf-1.04,0.)*spread)*smoothstep(.98,1.1,rf);
+  float wave=0.;
+  if(uUp>.5){float rw=1.05+fract(uTime*.16)*1.7;wave=exp(-pow((rf-rw)/.30,2.))*(1.-fract(uTime*.16));}
+  col+=lc*L*pool*(.55+.45*clamp(g/.3,0.,1.))*.30*(1.+wave*1.3);
+  // done: upload carried as a faint outer ring
+  col+=vec3(1.,.5,.09)*uLu2*exp(-pow((rf-1.42)/.17,2.))*.22*(1.-uUp);
+  return col*smoothstep(3.6,1.6,rf);
+}
+vec3 render(vec2 fc,vec2 off){
+  vec2 uv=(fc+off-.5*uRes)/uRes.y;
+  float el=.44;float dist=6.6;
+  vec3 ta=vec3(0.,.10,0.);
+  vec3 ro=ta+dist*vec3(0.,sin(el),cos(el));
+  vec3 ww=normalize(ta-ro),uu=normalize(cross(ww,vec3(0,1,0))),vv=cross(uu,ww);
+  vec3 rd=normalize(uv.x*uu+uv.y*vv+3.1*ww);
+  float m;vec3 glow;
+  float t=trace(ro,rd,m,glow);
+  float tf=(rd.y<0.)?(FLOORY-ro.y)/rd.y:-1.;
+  vec3 col=vec3(0.);
+  if(t>0.&&(tf<0.||t<tf)){
+    vec3 p=ro+rd*t;col=shade(p,nrm(p),rd,m);
+  }else if(tf>0.){
+    col=floorCol(ro,rd,tf,false);
+    // faint floor reflection of the object
+    vec3 pf=ro+rd*tf;vec3 rr=vec3(rd.x,-rd.y,rd.z);
+    float m2;vec3 g2;float t2=trace(pf+vec3(0.,.002,0.),rr,m2,g2);
+    float fr=pow(1.-abs(rd.y),3.);
+    if(t2>0.){vec3 p2=pf+rr*t2;col+=shade(p2,nrm(p2),rr,m2)*(.20+.34*fr)*exp(-t2*.25);}
+    col+=g2*(.2+.34*fr);
+  }
+  return col+glow;
+}
+vec3 tone(vec3 c){c*=.92;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(1./2.1));}
+void main(){
+  vec2 fc=gl_FragCoord.xy;
+  // tone each sample before averaging, or bright edges turn jagged
+  vec3 c=(tone(render(fc,vec2(.125,.375)))+tone(render(fc,vec2(-.375,.125)))+tone(render(fc,vec2(.375,-.125)))+tone(render(fc,vec2(-.125,-.375))))*.25;
+  float nz=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  c+=(nz-.5)/255.;
+  gl_FragColor=vec4(c,1.);
+}
+</script>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var win=$('win'),cv=$('gl');
+var post=function(action,x){try{var m={action:action};if(x)for(var k in x)m[k]=x[k];window.webkit.messageHandlers.wms.postMessage(m)}catch(e){}};
+var RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var S={phase:'ready',ping:null,jitter:null,dl:null,ul:null,server:'',note:'',error:null};
+var gotFirst=false;
+function pos(v){return Math.max(0,Math.min(1,Math.log(Math.max(v,5)/5)/Math.log(500)));}
+function fmt(v){v=Math.max(0,v);return v<99.95?v.toFixed(1):Math.round(v).toLocaleString('en-US');}
+function fmtMs(v){return v<99.95?(v<9.95?v.toFixed(1):String(Math.round(v))):Math.round(v).toLocaleString('en-US');}
+// ---------- GL
+var gl=null,prog=null,U={},ok=false,lost=false,qs=1,DPR=1;
+function sh(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;}
+function size(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  var w=Math.max(180,Math.round(720*DPR*qs)),h=Math.max(90,Math.round(360*DPR*qs));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  if(gl)gl.viewport(0,0,cv.width,cv.height);
+}
+function initGL(){
+  ok=false;
+  try{gl=cv.getContext('webgl',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch(e){gl=null;}
+  if(!gl)return;
+  size();
+  prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,$('vs').textContent));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,$('fs').textContent));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){gl=null;return;}
+  gl.useProgram(prog);
+  var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  var a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  ['uRes','uTime','uGap','uL','uUp','uLu2','uBeat'].forEach(function(n){U[n]=gl.getUniformLocation(prog,n);});
+  ok=true;
+}
+cv.addEventListener('webglcontextlost',function(e){e.preventDefault();lost=true;ok=false;},false);
+cv.addEventListener('webglcontextrestored',function(){lost=false;initGL();dirty=true;drawNow(true);wake();},false);
+// ---------- animated values
+var V={open:0,L:.30,up:0,lu2:0,num:0,pdl:0,pul:0};
+var T={open:0,L:.30,up:0,lu2:0,num:0,pdl:0,pul:0};
+function targets(){
+  var p=S.phase,dl=S.dl||0,ul=S.ul||0;
+  T.pdl=dl;T.pul=ul;
+  if(p==='ready'||p==='latency'){T.open=0;T.L=.30;T.up=0;T.lu2=0;T.num=S.ping||0;}
+  else if(p==='download'){var o=pos(dl);T.open=o;T.L=.18+.95*Math.pow(o,1.3);T.up=0;T.lu2=0;T.num=dl;}
+  else if(p==='upload'){var u=pos(ul);T.open=u;T.L=.18+.9*Math.pow(u,1.2);T.up=1;T.lu2=0;T.num=ul;}
+  else {var o2=pos(dl);T.open=o2;T.L=.18+.95*Math.pow(o2,1.3);T.up=0;T.lu2=.5+pos(ul);T.num=dl;}
+}
+function settled(){return Math.abs(V.open-T.open)<.0005&&Math.abs(V.L-T.L)<.002&&Math.abs(V.up-T.up)<.002&&Math.abs(V.lu2-T.lu2)<.002&&Math.abs(V.num-T.num)<.05&&Math.abs(V.pdl-T.pdl)<.05&&Math.abs(V.pul-T.pul)<.05;}
+function step(dt,snap){
+  if(RM)snap=true;
+  var k=snap?1:1-Math.exp(-dt*(S.phase==='ready'?2.5:5));
+  var ko=snap?1:1-Math.exp(-dt*3.2);
+  var kn=snap?1:1-Math.exp(-dt*9);
+  V.open+=(T.open-V.open)*ko;V.L+=(T.L-V.L)*k;V.up+=(T.up-V.up)*(snap?1:1-Math.exp(-dt*2.2));V.lu2+=(T.lu2-V.lu2)*k;
+  V.num+=(T.num-V.num)*kn;V.pdl+=(T.pdl-V.pdl)*kn;V.pul+=(T.pul-V.pul)*kn;
+}
+var tBase=performance.now();
+function draw(time){
+  if(!ok||lost)return;
+  gl.uniform2f(U.uRes,cv.width,cv.height);
+  gl.uniform1f(U.uTime,time);gl.uniform1f(U.uGap,V.open);
+  gl.uniform1f(U.uL,V.L);gl.uniform1f(U.uUp,V.up);gl.uniform1f(U.uLu2,V.lu2);gl.uniform1f(U.uBeat,0);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+var px=new Uint8Array(4);
+function drawNow(sync){
+  var t=RM?7:(performance.now()-tBase)/1000+4;
+  draw(t);
+  if(sync&&ok&&!lost)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+}
+// ---------- text
+var shown={};
+function setText(id,v){if(shown[id]!==v){shown[id]=v;$(id).textContent=v;}}
+function text(){
+  var p=S.phase;
+  if(win.getAttribute('data-phase')!==p)win.setAttribute('data-phase',p);
+  setText('what',p==='latency'?'Latency':(p==='upload'?'Upload':'Download'));
+  if(p==='ready')setText('num','');
+  else if(p==='latency')setText('num',S.ping==null?'\u2013':String(Math.round(V.num)));
+  else setText('num',fmt(V.num));
+  setText('unit',p==='latency'?'ms':'Mbps');
+  setText('vp',S.ping==null?'\u2013':fmtMs(S.ping));
+  setText('vj',S.jitter==null?'\u2013':fmtMs(S.jitter));
+  setText('pdl',fmt(V.pdl));setText('pul',fmt(V.pul));
+  setText('srv','Tested with '+S.server);
+  var n=S.error?String(S.error):S.note;
+  setText('note',n);
+  var nl=$('note');var lg=(n||'').length>64;if(nl.classList.contains('long')!==lg)nl.classList.toggle('long',lg);
+  setText('go',p==='ready'?'Run Speed Test':(p==='done'?'Run Again':'Cancel'));
+  var known=p==='download'||p==='upload'||p==='done';
+  var so=known?'1':'0';if(shown.so!==so){shown.so=so;$('stats').style.opacity=so;}
+}
+// ---------- loop
+var raf=0,last=0,acc=0,dirty=true,sumDt=0,cnt=0;
+function active(){return S.phase==='latency'||S.phase==='download'||S.phase==='upload';}
+function frame(now){
+  raf=0;
+  if(document.hidden)return;
+  var dt=Math.min((now-last)/1000,.1);last=now;
+  var act=active();
+  var moving=!settled();
+  if(moving||dirty){step(dt,false);text();}
+  if(!act&&!moving&&!dirty){
+    // idle: the light only drifts; 30 frames a second at most
+    acc+=dt;
+    if(RM)return;
+    if(acc<1/30-.003){raf=requestAnimationFrame(frame);return;}
+    acc=0;
+  }
+  drawNow(false);
+  dirty=false;
+  // slow Macs: below 25 frames a second during a test, draw the puck smaller; full size again afterwards
+  if(act){
+    sumDt+=dt;cnt++;
+    if(cnt>=45){if(sumDt/cnt>.040&&qs>.5){qs=Math.max(.5,qs*.88);size();}sumDt=0;cnt=0;}
+  } else {sumDt=0;cnt=0;if(qs<1){qs=1;size();dirty=true;}}
+  raf=requestAnimationFrame(frame);
+}
+function wake(){if(!raf&&!document.hidden){last=performance.now();raf=requestAnimationFrame(frame);}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){dirty=true;wake();}});
+// ---------- wms
+function num(v){return typeof v==='number'&&isFinite(v)?v:null;}
+function update(s){
+  if(!s||typeof s!=='object')return;
+  var ph=s.phase;
+  if(ph==='ready'||ph==='latency'||ph==='download'||ph==='upload'||ph==='done')S.phase=ph;
+  S.ping=num(s.ping);S.jitter=num(s.jitter);S.dl=num(s.download);S.ul=num(s.upload);
+  S.server=s.server==null?'':String(s.server);
+  S.note=s.note==null?'':String(s.note);
+  S.error=(s.error==null||s.error==='')?null:String(s.error);
+  targets();
+  var first=!gotFirst;gotFirst=true;
+  if(first){step(1,true);}
+  dirty=true;
+  text();
+  if(first){drawNow(false);}
+  wake();
+}
+window.wms={update:update};
+// ---------- controls
+$('go').addEventListener('click',function(){post(S.phase==='ready'||S.phase==='done'?'run':'cancel');});
+Array.prototype.forEach.call(document.querySelectorAll('nav button[data-a]'),function(b){b.addEventListener('click',function(){post(b.getAttribute('data-a'));});});
+$('bClose').addEventListener('click',function(){post('close');});
+$('bMin').addEventListener('click',function(){post('minimize');});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&active()){e.preventDefault();post('cancel');}
+  else if(e.key==='Enter'&&!(e.target&&e.target.tagName==='BUTTON')){e.preventDefault();if(S.phase==='ready'||S.phase==='done')post('run');}
+});
+addEventListener('mousedown',function(e){if(e.target.closest&&e.target.closest('button'))return;e.preventDefault();if(e.button===0)post('drag');});
+['contextmenu','selectstart','dragstart','wheel','gesturestart'].forEach(function(t){addEventListener(t,function(e){e.preventDefault();},{passive:false});});
+document.addEventListener('scroll',function(e){var t=e.target===document?document.scrollingElement:e.target;if(t&&(t.scrollTop||t.scrollLeft)){t.scrollTop=0;t.scrollLeft=0;}},true);
+addEventListener('scroll',function(){scrollTo(0,0);});
+document.addEventListener('focusin',function(){document.documentElement.scrollTop=document.body.scrollTop=0;});
+// ---------- start: first frame is drawn before "ready"
+initGL();
+targets();step(1,true);text();
+drawNow(true);
+function announce(){post('ready',{width:720,height:640});}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(announce,announce);
+wake();
+// debug hooks for the test harness
+window.__wmsDebug=function(){return {qs:qs,w:cv.width,h:cv.height,ok:ok,lost:lost,phase:S.phase,open:V.open};};
+window.__wmsCost=function(n){n=n||20;if(!ok)return null;var a=performance.now();for(var i=0;i<n;i++){draw(7+i*.03);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}return (performance.now()-a)/n;};
+})();
+</script>
+</body>
+</html>
