@@ -234,7 +234,7 @@ struct SettingsView: View {
             Section("App") {
                 choice("Speed Test service", $model.config.testService)
                 choice("Speed Test length", $model.config.testLength)
-                choice("Speed Test theme", $model.config.windowDesign)
+                choice("Theme", $model.config.windowDesign)
                 choice("Appearance", $model.config.theme)
                 Toggle("Open at login", isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
                 if let error = model.loginError {

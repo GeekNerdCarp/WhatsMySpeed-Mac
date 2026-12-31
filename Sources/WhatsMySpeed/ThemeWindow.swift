@@ -3,13 +3,14 @@ import Combine
 import WebKit
 import WhatsMySpeedCore
 
-/// The speed test drawn by one of the pages in Resources/Themes. The page draws the whole window, corners and
+/// The app's window drawn by one of the pages in Resources/Themes. The page draws the whole window, corners and
 /// close button included. See Themes/README.md for the messages that pass between the page and the app.
 @MainActor
 final class ThemeWindow: NSWindow, WKScriptMessageHandler, WKNavigationDelegate {
     let design: WindowDesign
     private let model: AppModel
     private let open: (Tab) -> Void
+    private let panels: ThemePanels
     private var web: WKWebView!
     private var changes: AnyCancellable?
 
@@ -17,6 +18,7 @@ final class ThemeWindow: NSWindow, WKScriptMessageHandler, WKNavigationDelegate 
         self.design = design
         self.model = model
         self.open = open
+        panels = ThemePanels(model: model)
         super.init(contentRect: NSRect(x: 0, y: 0, width: 720, height: 640),
                    styleMask: [.borderless, .closable, .miniaturizable], backing: .buffered, defer: false)
         title = "WhatsMySpeed"
@@ -66,15 +68,28 @@ final class ThemeWindow: NSWindow, WKScriptMessageHandler, WKNavigationDelegate 
             setFrame(NSRect(x: old.midX - width / 2, y: old.midY - height / 2, width: width, height: height),
                      display: true)
             // objectWillChange fires before the change, so read the model on the next turn.
-            changes = model.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.push() }
+            changes = model.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in
+                self?.push()
+                self?.pushPanels()
+            }
             push()
-            makeKeyAndOrderFront(nil)
-            invalidateShadow()
+            // Wait for the page to switch screens, so the window never opens on the wrong one.
+            pushPanels { [weak self] in
+                self?.makeKeyAndOrderFront(nil)
+                self?.invalidateShadow()
+            }
         case "run": model.startTest()
         case "cancel": model.cancelTest()
+        case "test": open(.test)
         case "history": open(.history)
         case "settings": open(.settings)
         case "about": open(.about)
+        case "set":
+            guard let key = body["key"] as? String, let value = body["value"] else { return }
+            panels.set(key, to: value)
+            pushPanels()
+        case "clearHistory": panels.confirmClearHistory()
+        case "openProject": NSWorkspace.shared.open(URL(string: "https://github.com/theshubh77/WhatsMySpeed")!)
         case "close": close()
         case "minimize": miniaturize(nil)
         case "drag": if let mouseDown, NSEvent.pressedMouseButtons & 1 == 1 { performDrag(with: mouseDown) }
@@ -111,12 +126,27 @@ final class ThemeWindow: NSWindow, WKScriptMessageHandler, WKNavigationDelegate 
         web.evaluateJavaScript("wms.update(\(text))")
     }
 
+    private var lastPanels = ""
+    private var shownTab: Tab?
+
+    private func pushPanels(then done: @escaping () -> Void = {}) {
+        let state = panels.state(entering: shownTab != model.tab)
+        shownTab = model.tab
+        guard let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys) else { return done() }
+        let text = String(decoding: data, as: UTF8.self)
+        guard text != lastPanels else { return done() }
+        lastPanels = text
+        web.evaluateJavaScript("wmsPanels.update(\(text))") { _, _ in done() }
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         action.request.url?.isFileURL == true ? .allow : .cancel
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         lastState = ""
+        lastPanels = ""
+        shownTab = nil
         webView.reload()
     }
 }

@@ -22,6 +22,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         statusItem.menu = menu
         model.onChange = { [weak self] in self?.refresh() }
+        // Picking a theme in Settings changes the open window. Wait until the control that did it has finished.
+        model.onDesignChange = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.window?.isVisible == true || self.themeWindow?.isVisible == true else { return }
+                self.show(self.model.tab)
+            }
+        }
         model.start()
         _ = UpdateService.shared // starts scheduled update checks
         if model.isFirstLaunch { show(.test) }
@@ -82,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addSubmenu("Connection", to: menu, items: connectionItems())
         addChoices("Speed Test Service", \.testService, to: menu)
         addChoices("Speed Test Length", \.testLength, to: menu)
-        addSubmenu("Speed Test Theme", to: menu, items: WindowDesign.allCases.map { design in
+        addSubmenu("Theme", to: menu, items: WindowDesign.allCases.map { design in
             ActionItem(design.title, checked: design == config.windowDesign) { [weak self] in
                 self?.model.config.windowDesign = design
                 self?.show(.test)
@@ -124,10 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Window
 
-    /// One window shows at a time: the theme's for the speed test, the standard one for everything else.
+    /// One window shows at a time: the theme's, or the standard one when no theme is chosen.
     private func show(_ tab: Tab) {
         model.tab = tab
-        if tab == .test, model.config.windowDesign != .standard {
+        if model.config.windowDesign != .standard {
             showTheme()
             return
         }

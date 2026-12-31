@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
 
     /// Called whenever the menu bar meter needs redrawing.
     var onChange: () -> Void = {}
+    var onDesignChange: () -> Void = {}
     let isFirstLaunch: Bool
 
     private let configURL: URL
@@ -80,6 +81,7 @@ final class AppModel: ObservableObject {
             speed = monitor.sample()
         }
         if config.sampleRateSec != old.sampleRateSec { restartTimer() }
+        if config.windowDesign != old.windowDesign { onDesignChange() }
         onChange()
     }
 

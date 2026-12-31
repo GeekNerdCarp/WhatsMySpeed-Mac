@@ -1,12 +1,12 @@
 # Themes
 
-Each page here draws the whole Speed Test window. `ThemeWindow.swift` loads it from the app bundle; pages are
-self-contained and never use the network. A theme's file name is its `WindowDesign` value.
+Each page here draws the whole window. `ThemeWindow.swift` loads it from the app bundle; pages never use the network and
+share one script, `panels.js`. A theme's file name is its `WindowDesign` value.
 
 The page sends `webkit.messageHandlers.wms.postMessage({action})`:
 
 - `ready`, with `width` and `height` in points, once fonts and images are decoded. The window appears then.
-- `run`, `cancel`, `history`, `settings`, `about`, `close`, `minimize`
+- `run`, `cancel`, `test`, `history`, `settings`, `about`, `close`, `minimize`
 - `drag`, on mousedown over any part of the window that isn't a control
 
 The app calls `wms.update(state)` whenever something changes, up to many times a second:
@@ -24,3 +24,13 @@ The app calls `wms.update(state)` whenever something changes, up to many times a
 
 There is a 1.5 second pause between phases, when no updates arrive. A download or upload phase takes `phaseSeconds`.
 Reopening the window mid-test or after a test sends the current state first, so any state can arrive at any time.
+
+## History, Settings and About
+
+`panels.js` builds these screens and handles every control; the page's CSS decides how they look. The page supplies an empty
+`<div id="panels">`, puts `data-a="test"`, `history`, `settings` and `about` on its nav buttons, and loads `panels.js` last.
+`ThemePanels.swift` sends the words and values through `wmsPanels.update(state)`, and the script sends back
+`{action: 'set', key, value}`, `clearHistory` and `openProject`.
+
+`<html data-screen>` holds the current screen, and a `wms-screen` event fires when it changes. Away from the test, a page hides
+its test controls and stops drawing. `wms.update` still arrives, so the test is up to date when it shows again.
