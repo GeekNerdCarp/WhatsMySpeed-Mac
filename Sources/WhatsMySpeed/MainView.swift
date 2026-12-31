@@ -207,9 +207,13 @@ struct SettingsView: View {
         Form {
             Section("Menu bar") {
                 choice("Show", $model.config.displayMode)
-                choice("Layout", $model.config.layout)
-                choice("Labels", $model.config.labelStyle)
-                choice("Color", $model.config.widgetColor)
+                choice("Style", $model.config.meterStyle)
+                Group {
+                    choice("Layout", $model.config.layout)
+                    choice("Labels", $model.config.labelStyle)
+                    choice("Color", $model.config.widgetColor)
+                }
+                .disabled(model.config.meterStyle != .plain)
             }
             Section("Speeds") {
                 choice("Unit", $model.config.speedUnit)

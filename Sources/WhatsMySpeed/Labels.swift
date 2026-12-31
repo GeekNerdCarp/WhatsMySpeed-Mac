@@ -47,6 +47,19 @@ extension MeterLayout: Named {
     }
 }
 
+extension MeterStyle: Named {
+    var title: String {
+        switch self {
+        case .plain: return "Plain Text"
+        case .gauges: return "Dash Gauges"
+        case .trace: return "Trace"
+        case .scoreboard: return "Scoreboard"
+        case .lcd: return "Pocket LCD"
+        case .racer: return "Salt Flats Racer"
+        }
+    }
+}
+
 extension TestService: Named {
     var title: String {
         switch self {

@@ -39,7 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refresh() {
         let down = model.format(model.speed.downloadBps), up = model.format(model.speed.uploadBps)
-        let image = meterImage(config: model.config, download: down, upload: up)
+        let image = (model.config.meterStyle == .plain ? meterImage(config: model.config, download: down, upload: up)
+                                                       : styledMeterImage(config: model.config, speed: model.speed, recent: model.recent))
             ?? NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: nil)
         let summary = "Download \(down.text), upload \(up.text)"
         statusItem.button?.image = image
@@ -69,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ActionItem("Usage History…") { [weak self] in self?.show(.history) })
         menu.addItem(.separator())
         addChoices("Show", \.displayMode, to: menu)
+        addChoices("Menu Bar Style", \.meterStyle, to: menu)
         addChoices("Layout", \.layout, to: menu)
         addChoices("Labels", \.labelStyle, to: menu)
         addChoices("Unit", \.speedUnit, to: menu)

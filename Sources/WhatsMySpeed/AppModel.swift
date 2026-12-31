@@ -8,6 +8,8 @@ enum Tab: Hashable { case test, history, settings, about }
 final class AppModel: ObservableObject {
     @Published var config: Config { didSet { if config != oldValue { configChanged(from: oldValue) } } }
     @Published private(set) var speed = SpeedSample()
+    /// The latest 40 readings, newest last.
+    private(set) var recent: [SpeedSample] = []
     @Published private(set) var history: HistoryData
     @Published private(set) var progress: TestProgress?
     /// Speeds seen during the current or last test, as [fraction of the phase, Mbps].
@@ -62,6 +64,7 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         speed = monitor.sample()
+        recent = (recent + [speed]).suffix(40)
         if config.historyEnabled {
             store.record(speed)
             store.flushIfDue()

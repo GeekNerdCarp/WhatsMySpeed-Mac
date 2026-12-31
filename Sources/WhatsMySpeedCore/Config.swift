@@ -6,6 +6,8 @@ public enum LabelStyle: String, Codable, CaseIterable { case arrows, ud, words }
 public enum MeterLayout: String, Codable, CaseIterable {
     case stackedUp = "stacked_up", stackedDown = "stacked_down", inline, compact
 }
+/// How the menu bar readout looks. Plain is text that follows the layout, label, color and number settings.
+public enum MeterStyle: String, Codable, CaseIterable { case plain, gauges, trace, scoreboard, lcd, racer }
 public enum ThemeMode: String, Codable, CaseIterable { case system, dark, light }
 /// How long a speed test measures download, and then upload.
 public enum TestLength: String, Codable, CaseIterable {
@@ -68,6 +70,7 @@ public struct Config: Codable, Equatable {
     public var layout = MeterLayout.stackedUp
     public var theme = ThemeMode.system
     public var windowDesign = WindowDesign.standard
+    public var meterStyle = MeterStyle.plain
     public var testLength = TestLength.standard
     public var testService = TestService.automatic
     /// The user agreed that M-Lab publishes their IP address with each result.
@@ -81,7 +84,7 @@ public struct Config: Codable, Equatable {
         case networkAdapter = "network_adapter", networkAdapterName = "network_adapter_name"
         case labelStyle = "label_style", layout, theme, widgetColor = "widget_color"
         case windowDesign = "window_design", testLength = "test_length"
-        case testService = "test_service", mlabAllowed = "mlab_allowed"
+        case meterStyle = "meter_style", testService = "test_service", mlabAllowed = "mlab_allowed"
         case historyEnabled = "history_enabled"
     }
 
@@ -104,6 +107,7 @@ public struct Config: Codable, Equatable {
         labelStyle = read(.labelStyle, labelStyle)
         layout = read(.layout, layout)
         theme = read(.theme, theme)
+        meterStyle = read(.meterStyle, meterStyle)
         testLength = read(.testLength, testLength)
         testService = read(.testService, testService)
         mlabAllowed = read(.mlabAllowed, mlabAllowed)

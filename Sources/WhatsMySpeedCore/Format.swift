@@ -18,6 +18,30 @@ public func formatSpeed(_ bytesPerSec: Double, unit: SpeedUnit = .bytes,
         : format(bytesPerSec * 8, step: 1000, units: bitUnits, scale: scale, decimals: decimals)
 }
 
+/// A rate in at most three digits, for the drawn menu bar styles, which have room for no more.
+public struct CompactSpeed: Equatable {
+    public var value: String
+    /// "", "K", "M" or "G".
+    public var prefix: String
+    public var isBits: Bool
+    public var unit: String { prefix + (isBits ? "bps" : "B/s") }
+    /// "14.7 KB/s"
+    public var long: String { value + " " + unit }
+    /// "14.7K/s", "512B/s" or "14.7Kb"
+    public var short: String { value + (isBits ? prefix + "b" : (prefix.isEmpty ? "B" : prefix) + "/s") }
+}
+
+public func compactSpeed(_ bytesPerSec: Double, unit: SpeedUnit) -> CompactSpeed {
+    let isBits = unit == .bits, step: Double = isBits ? 1000 : 1024
+    var value = bytesPerSec.isFinite && bytesPerSec > 0 ? bytesPerSec * (isBits ? 8 : 1) : 0
+    var index = 0
+    while index < 3 && value >= 999.5 {
+        value /= step
+        index += 1
+    }
+    return CompactSpeed(value: fixed(min(value, 999), index == 0 ? 0 : autoDecimals(value)), prefix: ["", "K", "M", "G"][index], isBits: isBits)
+}
+
 public func formatBytes(_ bytes: UInt64) -> FormattedSpeed {
     format(Double(bytes), step: 1024, units: sizeUnits, scale: .auto, decimals: .auto)
 }

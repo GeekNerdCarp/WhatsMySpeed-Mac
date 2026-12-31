@@ -71,6 +71,7 @@ final class CoreTests: XCTestCase {
         config.windowDesign = .fiber
         config.testLength = .extended
         config.testService = .librespeed
+        config.meterStyle = .trace
         config.mlabAllowed = true
         config.widgetColor = .rose
         config.historyEnabled = false
@@ -202,6 +203,23 @@ final class CoreTests: XCTestCase {
             }
             XCTFail("Should have failed")
         } catch { XCTAssertEqual(tried, 1) }
+    }
+
+    func testCompactSpeedNeverPassesThreeDigits() {
+        func bytes(_ value: Double) -> String { compactSpeed(value, unit: .bytes).long }
+        XCTAssertEqual(bytes(0), "0 B/s")
+        XCTAssertEqual(bytes(.nan), "0 B/s")
+        XCTAssertEqual(bytes(999), "999 B/s")
+        XCTAssertEqual(bytes(1000), "0.98 KB/s")
+        XCTAssertEqual(bytes(14.7 * 1024), "14.7 KB/s")
+        XCTAssertEqual(bytes(99.96 * 1024), "100 KB/s")
+        XCTAssertEqual(bytes(1023 * 1024), "1.00 MB/s")
+        XCTAssertEqual(bytes(1e15), "999 GB/s")
+        XCTAssertEqual(compactSpeed(125_000, unit: .bits).long, "1.00 Mbps")
+        XCTAssertEqual(compactSpeed(512, unit: .bytes).short, "512B/s")
+        for power in stride(from: 0.0, to: 11, by: 0.01) {
+            XCTAssertLessThanOrEqual(compactSpeed(pow(10, power), unit: .bytes).value.filter(\.isNumber).count, 3)
+        }
     }
 
     func testAppleLiveLine() throws {
