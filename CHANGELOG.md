@@ -1,16 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
-- Four more looks for the Speed Test window: Rose Window, Supercell, One Bit and Aluminum.
-- Themes now cover the whole window: History, Settings and About match the Speed Test, in the same window.
-- Clear History is in Settings too.
-- Removed the Grand Tourer, Salt Flats and Field Guide looks. If you used one, the Speed Test window goes back to Standard.
+- Themes now cover the whole window: History, Settings and About match the speed test. Pick one under Theme in Settings
+  or the menu.
+- Four new themes: Rose Window, Supercell, One Bit and Aluminum.
 - Four looks for the menu bar: Dash Gauges, Trace, Pocket LCD and Salt Flats Racer. Pick one in Settings or from Menu
   Bar Style in the menu.
 - Speed tests have backups. When Cloudflare is busy or limits requests, the test moves on to Apple's network test, then
   to the nearest LibreSpeed server. Pick one service yourself in Settings or from Speed Test Service in the menu.
 - M-Lab is available too. It publishes your IP address with each result, so the app asks before the first test.
+- Clear History is in Settings too.
+- Removed the Grand Tourer, Salt Flats and Field Guide themes. If you used one, the window goes back to Standard.
 
 ## 1.2.0
 
