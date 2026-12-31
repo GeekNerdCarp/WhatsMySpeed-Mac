@@ -35,6 +35,7 @@ public enum TestLength: String, Codable, CaseIterable {
 public enum WindowDesign: String, Codable, CaseIterable {
     case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide"
     case testBench = "test-bench", fiber, silicon, clearShell = "clear-shell"
+    case roseWindow = "rose-window", supercell, oneBit = "one-bit", quizShow = "quiz-show", liquid
 }
 public enum MeterColor: String, Codable, CaseIterable { case auto, brand, cyan, lime, amber, rose }
 
