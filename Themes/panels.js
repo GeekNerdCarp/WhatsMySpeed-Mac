@@ -25,9 +25,13 @@
   function makeRow(row) {
     const box = el('div', 'row row-' + row.kind, { data: { key: row.key } });
     const id = 'set-' + row.key, label = el('span', 'row-label', { id });
-    const control = el('button', row.kind === 'toggle' ? 'switch' : 'choice', { type: 'button', data: { key: row.key } });
+    const control = el('button', { toggle: 'switch', choice: 'choice', button: 'clear row-action' }[row.kind], { type: 'button', data: { key: row.key } });
     const value = el('span', 'choice-value', { id: id + '-value' });
-    if (row.kind === 'toggle') {
+    if (row.kind === 'button') {
+      control.setAttribute('aria-describedby', id);
+      control.textContent = row.button;
+      control.onclick = () => post({ action: 'clearHistory' });
+    } else if (row.kind === 'toggle') {
       control.setAttribute('role', 'switch');
       control.setAttribute('aria-labelledby', id);
       control.append(el('span', 'switch-knob'));
@@ -62,7 +66,7 @@
         e.control.disabled = !!row.disabled;
         e.box.classList.toggle('disabled', !!row.disabled);
         if (row.kind === 'toggle') e.control.setAttribute('aria-checked', String(!!row.value));
-        else e.value.textContent = (row.options.find(o => o.value === row.value) || { title: '' }).title;
+        else if (row.kind === 'choice') e.value.textContent = (row.options.find(o => o.value === row.value) || { title: '' }).title;
         e.error.hidden = !row.error;
         e.error.textContent = row.error || '';
       }

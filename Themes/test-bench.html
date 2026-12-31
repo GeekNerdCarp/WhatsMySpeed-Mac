@@ -213,6 +213,11 @@ tbody tr:hover td{background:rgba(176,226,214,.11)}
 .about-link{all:unset;display:inline-block;margin-top:6px;padding:2px 0;font:600 17px/22px var(--readout);color:var(--phos-hi);border-bottom:2px solid #7ff0d2;cursor:default}
 .about-link:hover{color:#fff;border-bottom-color:#e6fff6;text-shadow:0 0 6px rgba(160,255,230,.7)}
 @media (prefers-reduced-motion:reduce){.panel:not([hidden])>*,.switch-knob,.panel-settings::before,.panel-settings::after,.panel-history::after,.clear::before{animation:none!important;transition:none!important}}
+.row-action{position:static;flex:none;width:auto;height:30px;padding:0 14px;border-radius:4px;font:600 17px/30px var(--readout);color:var(--phos-hi);text-shadow:var(--glow);background:rgba(210,247,234,.07);box-shadow:inset 0 0 0 1px rgba(176,226,214,.5)}
+.row-action::before,.row-action::after{content:none}
+.row-action:hover:not(:disabled){background:rgba(210,247,234,.18);box-shadow:inset 0 0 0 1px #e6fff6}
+#panels .row-action:focus-visible{outline:2px solid #e6fff6;outline-offset:2px}
+.row-action:disabled{color:#9cc2b9;text-shadow:none;background:transparent;box-shadow:inset 0 0 0 1px rgba(176,226,214,.25)}
 </style>
 </head>
 <body>

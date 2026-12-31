@@ -10,13 +10,15 @@ private struct Row {
     var options: [(value: Any, title: String)] = []
     var disabled = false
     var error: String?
+    var button: String?
     let set: (Any) -> Void
 
     var json: [String: Any] {
         var row: [String: Any] = ["key": key, "label": label, "value": value, "disabled": disabled,
-                                  "kind": options.isEmpty ? "toggle" : "choice",
+                                  "kind": button != nil ? "button" : options.isEmpty ? "toggle" : "choice",
                                   "options": options.map { ["value": $0.value, "title": $0.title] }]
         if let error { row["error"] = error }
+        if let button { row["button"] = button }
         return row
     }
 }
@@ -110,6 +112,8 @@ final class ThemePanels {
                     value: UpdateService.shared.automaticallyChecks) {
                     if let on = $0 as? Bool { UpdateService.shared.automaticallyChecks = on }
                 },
+                Row(key: "clear_history", label: "Usage and speed test history", value: false,
+                    disabled: model.history == HistoryData(), button: "Clear History…") { _ in },
             ]),
         ]
     }

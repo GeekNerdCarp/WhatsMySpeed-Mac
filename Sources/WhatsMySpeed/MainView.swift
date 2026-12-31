@@ -200,6 +200,7 @@ struct HistoryView: View {
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @State private var confirmingClear = false
     @State private var checksForUpdates = UpdateService.shared.automaticallyChecks
     @State private var connections: [(id: String, name: String)] = [("", "All Connections")]
 
@@ -242,9 +243,18 @@ struct SettingsView: View {
                 }
                 Toggle("Check for updates automatically", isOn: $checksForUpdates)
                     .onChange(of: checksForUpdates) { UpdateService.shared.automaticallyChecks = checksForUpdates }
+                LabeledContent("Usage and speed test history") {
+                    Button("Clear History…") { confirmingClear = true }
+                        .disabled(model.history == HistoryData())
+                }
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Clear all usage and speed test history?", isPresented: $confirmingClear) {
+            Button("Clear History", role: .destructive) { model.clearHistory() }
+        } message: {
+            Text("This can't be undone.")
+        }
         .onAppear {
             model.refreshLoginStatus()
             connections = connectionChoices(selected: model.config.networkAdapter,

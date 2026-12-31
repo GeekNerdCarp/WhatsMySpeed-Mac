@@ -4,6 +4,7 @@
 
 - Four more looks for the Speed Test window: Rose Window, Supercell, One Bit and Aluminum.
 - Themes now cover the whole window: History, Settings and About match the Speed Test, in the same window.
+- Clear History is in Settings too.
 - Removed the Grand Tourer, Salt Flats and Field Guide looks. If you used one, the Speed Test window goes back to Standard.
 - Four looks for the menu bar: Dash Gauges, Trace, Pocket LCD and Salt Flats Racer. Pick one in Settings or from Menu
   Bar Style in the menu.
