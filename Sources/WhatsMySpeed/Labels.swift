@@ -53,7 +53,6 @@ extension MeterStyle: Named {
         case .plain: return "Plain Text"
         case .gauges: return "Dash Gauges"
         case .trace: return "Trace"
-        case .scoreboard: return "Scoreboard"
         case .lcd: return "Pocket LCD"
         case .racer: return "Salt Flats Racer"
         }

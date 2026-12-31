@@ -31,14 +31,6 @@ func styledMeterImage(config: Config, speed: SpeedSample, recent: [SpeedSample])
             if shows.up { drawTrace(recent.map(\.uploadBps), "↑" + up.long, baseline: both ? 9.5 : 14.5, direction: -1) }
             if shows.down { drawTrace(recent.map(\.downloadBps), "↓" + down.long, baseline: both ? 21 : 14.5, direction: 1) }
         }
-    case .scoreboard:
-        (width, template) = (68, false)
-        draw = { _ in
-            fill(rounded(0, 0, 68, 22, 2), rgb(0x2b4437))
-            fill(NSBezierPath(rect: NSRect(x: 13, y: 0, width: 36, height: 22)), rgb(0x14110d))
-            if shows.up { drawBulbs(up, y: both ? 1 : 6.5, isUpload: true) }
-            if shows.down { drawBulbs(down, y: both ? 12 : 6.5, isUpload: false) }
-        }
     case .lcd:
         (width, template) = (84, false)
         draw = { dark in
@@ -107,50 +99,6 @@ private func drawTrace(_ readings: [Double], _ label: String, baseline: CGFloat,
     }
     stroke(path, .black)
     text(label, right: 92, baseline: baseline, .monospacedDigitSystemFont(ofSize: 9, weight: .medium), .black)
-}
-
-// MARK: Scoreboard
-
-/// Squared shapes: a diagonal of separate bulbs falls apart on a standard screen, a straight run does not.
-private let bulbDigits: [Character: [String]] = [
-    "0": [".##.", "#..#", "#..#", "#..#", ".##."], "1": ["..#.", ".##.", "..#.", "..#.", "..#."],
-    "2": ["####", "...#", "####", "#...", "####"], "3": ["####", "...#", ".###", "...#", "####"],
-    "4": ["#..#", "#..#", "####", "...#", "...#"], "5": ["####", "#...", "####", "...#", "####"],
-    "6": ["####", "#...", "####", "#..#", "####"], "7": ["####", "...#", "...#", "...#", "...#"],
-    "8": ["####", "#..#", "####", "#..#", "####"], "9": ["####", "#..#", "####", "...#", "####"],
-    ".": [".", ".", ".", ".", "#"],
-]
-
-private func drawBulbs(_ speed: CompactSpeed, y: CGFloat, isUpload: Bool) {
-    let columns = 17, bulb: CGFloat = 1.5
-    var lit = Set<[Int]>()
-    var column = columns
-    for character in speed.value.reversed() {
-        guard let shape = bulbDigits[character] else { continue }
-        column -= shape[0].count
-        for (row, dots) in shape.enumerated() {
-            for (offset, dot) in dots.enumerated() where dot == "#" { lit.insert([column + offset, row]) }
-        }
-        column -= 1
-    }
-    let on = NSBezierPath(), off = NSBezierPath(), links = NSBezierPath()
-    for row in 0..<5 {
-        for column in 0..<columns {
-            let x = 14.5 + CGFloat(column) * 2, top = y + CGFloat(row) * 2
-            let isLit = lit.contains([column, row])
-            (isLit ? on : off).appendRect(NSRect(x: x, y: top, width: bulb, height: bulb))
-            // Light spilling between lit neighbours holds the strokes together.
-            if isLit && lit.contains([column + 1, row]) { links.appendRect(NSRect(x: x + bulb, y: top, width: 0.5, height: bulb)) }
-            if isLit && lit.contains([column, row + 1]) { links.appendRect(NSRect(x: x, y: top + bulb, width: bulb, height: 0.5)) }
-        }
-    }
-    let ink = isUpload ? rgb(0xffab3d) : rgb(0xfff3c4)
-    fill(off, rgb(0x2a251e))
-    fill(links, isUpload ? rgb(0xd18a2e) : rgb(0xd6c997))
-    fill(on, ink)
-    let arrow: [(CGFloat, CGFloat)] = [(6.5, 0.5), (11, 5), (8, 5), (8, 9), (5, 9), (5, 5), (2, 5)]
-    fill(polygon(arrow.map { NSPoint(x: $0.0, y: y + (isUpload ? $0.1 : 9 - $0.1)) }), ink)
-    text(speed.prefix + (speed.isBits ? "b" : "B"), left: 51, baseline: y + 8, .systemFont(ofSize: 9, weight: .bold), rgb(0xf4e8c3))
 }
 
 // MARK: Pocket LCD

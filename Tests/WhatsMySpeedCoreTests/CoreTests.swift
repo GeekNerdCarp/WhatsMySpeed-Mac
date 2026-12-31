@@ -235,6 +235,12 @@ final class CoreTests: XCTestCase {
         let endpoint = try XCTUnwrap(JSONDecoder().decode(LibreSpeedServer.self, from: Data(json.utf8)).endpoint)
         XCTAssertEqual(endpoint.name, "LibreSpeed (Detroit, Michigan)")
         XCTAssertEqual(endpoint.download.absoluteString, "https://a.example/backend/garbage.php?ckSize=100")
+    /// Settings saved with a theme that was later removed fall back to the standard window and keep everything else.
+    func testRemovedThemeFallsBack() throws {
+        let json = #"{"window_design":"scoreboard","speed_unit":"bits"}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        XCTAssertEqual(config.windowDesign, .standard)
+        XCTAssertEqual(config.speedUnit, .bits)
     }
 
     func testPingStatistics() {

@@ -7,7 +7,7 @@ public enum MeterLayout: String, Codable, CaseIterable {
     case stackedUp = "stacked_up", stackedDown = "stacked_down", inline, compact
 }
 /// How the menu bar readout looks. Plain is text that follows the layout, label, color and number settings.
-public enum MeterStyle: String, Codable, CaseIterable { case plain, gauges, trace, scoreboard, lcd, racer }
+public enum MeterStyle: String, Codable, CaseIterable { case plain, gauges, trace, lcd, racer }
 public enum ThemeMode: String, Codable, CaseIterable { case system, dark, light }
 /// How long a speed test measures download, and then upload.
 public enum TestLength: String, Codable, CaseIterable {
@@ -33,7 +33,7 @@ public enum TestLength: String, Codable, CaseIterable {
 
 /// How the Speed Test window looks. Every case but standard has a page in Themes with the same name.
 public enum WindowDesign: String, Codable, CaseIterable {
-    case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide", scoreboard
+    case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide"
     case testBench = "test-bench", fiber, silicon, clearShell = "clear-shell"
 }
 public enum MeterColor: String, Codable, CaseIterable { case auto, brand, cyan, lime, amber, rose }

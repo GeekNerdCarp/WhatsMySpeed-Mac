@@ -2,16 +2,16 @@
 
 ## Unreleased
 
-- Five looks for the menu bar: Dash Gauges, Trace, Scoreboard, Pocket LCD and Salt Flats Racer. Pick one in Settings or
-  from Menu Bar Style in the menu.
+- Four looks for the menu bar: Dash Gauges, Trace, Pocket LCD and Salt Flats Racer. Pick one in Settings or from Menu
+  Bar Style in the menu.
 - Speed tests have backups. When Cloudflare is busy or limits requests, the test moves on to Apple's network test, then
   to the nearest LibreSpeed server. Pick one service yourself in Settings or from Speed Test Service in the menu.
 - M-Lab is available too. It publishes your IP address with each result, so the app asks before the first test.
 
 ## 1.2.0
 
-- Eight new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Scoreboard, Test Bench, Fiber,
-  Silicon and Clear Shell. Pick one in Settings or from Speed Test Theme in the menu.
+- Seven new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Test Bench, Fiber, Silicon and
+  Clear Shell. Pick one in Settings or from Speed Test Theme in the menu.
 - Speed tests can be longer: Quick measures 8 seconds each way as before, Standard 15 and Extended 30. Standard is the
   new setting for everyone; change it in Settings or from the menu.
 - Speed test history shows the lowest and peak speed of each new test.
