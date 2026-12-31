@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         })
         addSubmenu("Connection", to: menu, items: connectionItems())
+        addChoices("Speed Test Service", \.testService, to: menu)
         addChoices("Speed Test Length", \.testLength, to: menu)
         addSubmenu("Speed Test Theme", to: menu, items: WindowDesign.allCases.map { design in
             ActionItem(design.title, checked: design == config.windowDesign) { [weak self] in

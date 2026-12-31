@@ -93,17 +93,19 @@ final class AppModel: ObservableObject {
     // MARK: Speed test
 
     func startTest() {
-        guard !isTesting else { return }
+        guard !isTesting, config.testService != .mlab || config.mlabAllowed || askToUseMLab() else { return }
         isTesting = true
         let length = config.testLength
         runningLength = length
         testError = nil
         downloadTrace = []
         uploadTrace = []
+        let services = config.testService.candidates(mlabAllowed: config.mlabAllowed)
         progress = TestProgress()
+        progress?.phaseSeconds = services[0].phaseSeconds(length)
         testTask = Task {
             do {
-                let result = try await SpeedTest(phaseSeconds: length.phaseSeconds).run { update in
+                let result = try await SpeedTest.run(services, length: length) { update in
                     Task { @MainActor in if self.isTesting { self.record(update) } }
                 }
                 progress = result
@@ -127,7 +129,25 @@ final class AppModel: ObservableObject {
         trace.append([fraction, mbps])
     }
 
+    private func askToUseMLab() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Test with M-Lab?"
+        alert.informativeText = "M-Lab is a nonprofit that studies the Internet. It publishes every result, with your "
+            + "public IP address and the time of the test, for anyone to see. Results can't be removed later."
+        alert.addButton(withTitle: "Test with M-Lab")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        config.mlabAllowed = true
+        return true
+    }
+
     private func record(_ update: TestProgress) {
+        // A service that fails partway hands over to the next one, which starts again.
+        if update.phase == .ping && !(downloadTrace.isEmpty && uploadTrace.isEmpty) {
+            downloadTrace = []
+            uploadTrace = []
+        }
         if update.phase == .download { Self.add(update.downloadMbps, at: update.fraction, to: &downloadTrace) }
         if update.phase == .upload { Self.add(update.uploadMbps, at: update.fraction, to: &uploadTrace) }
         progress = update

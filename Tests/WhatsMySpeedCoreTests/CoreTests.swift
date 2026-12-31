@@ -70,6 +70,8 @@ final class CoreTests: XCTestCase {
         config.theme = .dark
         config.windowDesign = .fiber
         config.testLength = .extended
+        config.testService = .librespeed
+        config.mlabAllowed = true
         config.widgetColor = .rose
         config.historyEnabled = false
         for child in Mirror(reflecting: config).children {
@@ -168,6 +170,55 @@ final class CoreTests: XCTestCase {
                        "The speed test server is limiting requests. Try again later.")
     }
 
+    func testAutomaticServiceOrder() {
+        XCTAssertEqual(TestService.automatic.candidates(mlabAllowed: false), [.cloudflare, .apple, .librespeed])
+        XCTAssertEqual(TestService.automatic.candidates(mlabAllowed: true), [.cloudflare, .apple, .librespeed, .mlab])
+        XCTAssertEqual(TestService.apple.candidates(mlabAllowed: true), [.apple])
+    }
+
+    func testNextServiceTakesOver() async throws {
+        var tried: [TestService] = []
+        let used = try await SpeedTest.firstWorking([.cloudflare, .apple, .librespeed]) { service in
+            tried.append(service)
+            if service == .cloudflare { throw rateLimitError(3568) }
+            return service
+        }
+        XCTAssertEqual(used, .apple)
+        XCTAssertEqual(tried, [.cloudflare, .apple])
+        do {
+            _ = try await SpeedTest.firstWorking([.cloudflare, .apple]) { service -> Int in
+                throw SpeedTestError(message: service.rawValue)
+            }
+            XCTFail("Should have failed")
+        } catch { XCTAssertEqual(error.localizedDescription, "cloudflare") }
+    }
+
+    func testOfflineDoesNotTryEveryService() async {
+        var tried = 0
+        do {
+            _ = try await SpeedTest.firstWorking([.cloudflare, .apple]) { _ -> Int in
+                tried += 1
+                throw URLError(.notConnectedToInternet)
+            }
+            XCTFail("Should have failed")
+        } catch { XCTAssertEqual(tried, 1) }
+    }
+
+    func testAppleLiveLine() throws {
+        let text = "Downlink: 999.658 Mbps, 1092 RPM - Uplink: 0.000 Mbps, 0 RPM\r\u{1b}[2KDownlink: 1.250 Gbps, 966 RPM - Uplink: 59.073 Mbps, 998 RPM"
+        let live = try XCTUnwrap(AppleTest.parse(text))
+        XCTAssertEqual(live.download, 1250, accuracy: 0.01)
+        XCTAssertEqual(live.upload, 59.073, accuracy: 0.001)
+        XCTAssertNil(AppleTest.parse("==== SUMMARY ===="))
+    }
+
+    func testLibreSpeedServerAddress() throws {
+        let json = #"{"name":"Detroit, Michigan (RackGenius)","server":"//a.example/backend","dlURL":"garbage.php","ulURL":"empty.php","pingURL":"empty.php"}"#
+        let endpoint = try XCTUnwrap(JSONDecoder().decode(LibreSpeedServer.self, from: Data(json.utf8)).endpoint)
+        XCTAssertEqual(endpoint.name, "LibreSpeed (Detroit, Michigan)")
+        XCTAssertEqual(endpoint.download.absoluteString, "https://a.example/backend/garbage.php?ckSize=100")
+    }
+
     func testPingStatistics() {
         XCTAssertEqual(median([3, 1, 2]), 2)
         XCTAssertEqual(median([4, 1, 2, 3]), 2.5)
@@ -183,7 +234,11 @@ final class CoreTests: XCTestCase {
     /// Uses real bandwidth, so it only runs when asked: LIVE_SPEED_TEST=1 swift test
     func testLiveSpeedTest() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_SPEED_TEST"] == "1")
-        let result = try await SpeedTest().run { _ in }
+        let service = TestService(rawValue: ProcessInfo.processInfo.environment["SERVICE"] ?? "cloudflare")!
+        var updates: [TestProgress] = []
+        let result = try await SpeedTest(service: service).run { updates.append($0) }
+        print("LIVE updates", updates.count, updates.enumerated().filter { $0.offset % 25 == 0 }.map {
+            "\($0.element.phase) \(Int($0.element.fraction * 100))% \(Int($0.element.phase == .upload ? $0.element.uploadMbps ?? 0 : $0.element.downloadMbps ?? 0))" })
         print("LIVE", result)
         XCTAssertGreaterThan(result.downloadMbps ?? 0, 0)
         XCTAssertGreaterThan(result.uploadMbps ?? 0, 0)

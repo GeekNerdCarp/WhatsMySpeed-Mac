@@ -69,6 +69,9 @@ public struct Config: Codable, Equatable {
     public var theme = ThemeMode.system
     public var windowDesign = WindowDesign.standard
     public var testLength = TestLength.standard
+    public var testService = TestService.automatic
+    /// The user agreed that M-Lab publishes their IP address with each result.
+    public var mlabAllowed = false
     public var widgetColor = MeterColor.auto
     public var historyEnabled = true
 
@@ -78,6 +81,7 @@ public struct Config: Codable, Equatable {
         case networkAdapter = "network_adapter", networkAdapterName = "network_adapter_name"
         case labelStyle = "label_style", layout, theme, widgetColor = "widget_color"
         case windowDesign = "window_design", testLength = "test_length"
+        case testService = "test_service", mlabAllowed = "mlab_allowed"
         case historyEnabled = "history_enabled"
     }
 
@@ -101,6 +105,8 @@ public struct Config: Codable, Equatable {
         layout = read(.layout, layout)
         theme = read(.theme, theme)
         testLength = read(.testLength, testLength)
+        testService = read(.testService, testService)
+        mlabAllowed = read(.mlabAllowed, mlabAllowed)
         windowDesign = read(.windowDesign, windowDesign)
         widgetColor = read(.widgetColor, widgetColor)
         historyEnabled = read(.historyEnabled, historyEnabled)

@@ -14,16 +14,33 @@ public struct TestProgress {
     public var downloadRange: SpeedRange?
     public var uploadRange: SpeedRange?
     public var server = "Cloudflare"
+    /// How long the download phase lasts, and the upload phase the same.
+    public var phaseSeconds = 8.0
     public init() {}
 }
 
 public struct SpeedTestError: LocalizedError {
     public var message: String
+    /// Set when the server asks for a wait, in seconds.
+    public var retryAfter: Double?
     public var errorDescription: String? { message }
 }
 
-/// Speed test against speed.cloudflare.com. URLSession applies the Mac's proxy settings.
+/// Where a test over plain HTTPS sends its requests.
+struct TestEndpoint {
+    var name: String
+    let ping, download, upload: URL
+    /// LibreSpeed's servers accept up to 20 MB at a time.
+    var uploadBytes = 20_000_000
+
+    static let cloudflare = TestEndpoint(name: "Cloudflare", ping: URL(string: SpeedTest.base + "/__down?bytes=0")!,
+                                         download: URL(string: SpeedTest.base + "/__down?bytes=75000000")!,
+                                         upload: URL(string: SpeedTest.base + "/__up")!, uploadBytes: 24_000_000)
+}
+
+/// Runs a speed test with one service. URLSession applies the Mac's proxy settings.
 public struct SpeedTest {
+    public var service = TestService.cloudflare
     public var phaseSeconds = 8.0
     public var warmupSeconds = 2.0
     public var gapSeconds = 1.5
@@ -31,13 +48,39 @@ public struct SpeedTest {
     static let pingCount = 8
     static let streams = 4
 
-    public init(phaseSeconds: Double = 8) { self.phaseSeconds = phaseSeconds }
+    public init(service: TestService = .cloudflare, phaseSeconds: Double = 8) {
+        self.service = service
+        self.phaseSeconds = phaseSeconds
+    }
 
     public func run(onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
+        switch service {
+        case .automatic, .cloudflare: return try await run(.cloudflare, onProgress)
+        case .apple: return try await runApple(onProgress)
+        case .mlab: return try await runMLab(onProgress)
+        case .librespeed:
+            var progress = TestProgress()
+            progress.server = "LibreSpeed"
+            progress.phaseSeconds = phaseSeconds
+            onProgress(progress)
+            var failure: Error = SpeedTestError(message: "No LibreSpeed server is available right now.")
+            for endpoint in try await LibreSpeed.nearest().prefix(3) {
+                do { return try await run(endpoint, onProgress) } catch {
+                    try Task.checkCancellation()
+                    failure = error
+                }
+            }
+            throw failure
+        }
+    }
+
+    private func run(_ endpoint: TestEndpoint, _ onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
         var progress = TestProgress()
+        progress.server = endpoint.name
+        progress.phaseSeconds = phaseSeconds
         onProgress(progress)
 
-        try await measurePing { ping, jitter, server, fraction in
+        try await measurePing(endpoint) { ping, jitter, server, fraction in
             progress.pingMs = ping
             progress.jitterMs = jitter
             progress.server = server
@@ -48,7 +91,7 @@ public struct SpeedTest {
 
         progress.phase = .download
         progress.fraction = 0
-        (progress.downloadMbps, progress.downloadRange) = try await measure(upload: false) { fraction, mbps in
+        (progress.downloadMbps, progress.downloadRange) = try await measure(endpoint, upload: false) { fraction, mbps in
             progress.fraction = fraction
             progress.downloadMbps = mbps
             onProgress(progress)
@@ -58,7 +101,7 @@ public struct SpeedTest {
 
         progress.phase = .upload
         progress.fraction = 0
-        (progress.uploadMbps, progress.uploadRange) = try await measure(upload: true) { fraction, mbps in
+        (progress.uploadMbps, progress.uploadRange) = try await measure(endpoint, upload: true) { fraction, mbps in
             progress.fraction = fraction
             progress.uploadMbps = mbps
             onProgress(progress)
@@ -73,11 +116,11 @@ public struct SpeedTest {
         try await Task.sleep(nanoseconds: UInt64(gapSeconds * 1e9))
     }
 
-    private func measurePing(_ update: (Double, Double, String, Double) -> Void) async throws {
+    private func measurePing(_ endpoint: TestEndpoint, _ update: (Double, Double, String, Double) -> Void) async throws {
         let session = URLSession(configuration: Self.sessionConfiguration)
         defer { session.invalidateAndCancel() }
-        let url = URL(string: Self.base + "/__down?bytes=0")!
-        var server = "Cloudflare"
+        let url = endpoint.ping
+        var server = endpoint.name
         var samples: [Double] = []
         var coldRetries = 0
         var warmedUp = false
@@ -89,8 +132,7 @@ public struct SpeedTest {
             let total = Date().timeIntervalSince(started)
             let http = response as? HTTPURLResponse
             if http?.statusCode == 429 {
-                throw SpeedTestError(message: rateLimitMessage(
-                    retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)))
+                throw rateLimitError(http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init))
             }
             if let status = http?.statusCode, status >= 400 {
                 throw SpeedTestError(message: "The speed test server replied with HTTP \(status).")
@@ -98,7 +140,7 @@ public struct SpeedTest {
             // The first request pays for DNS, TCP and TLS, so it is not a latency sample.
             if !warmedUp {
                 warmedUp = true
-                if let pop = http?.value(forHTTPHeaderField: "CF-RAY")?.split(separator: "-").last {
+                if endpoint.name == "Cloudflare", let pop = http?.value(forHTTPHeaderField: "CF-RAY")?.split(separator: "-").last {
                     server = "Cloudflare (\(pop))"
                 }
                 continue
@@ -113,13 +155,13 @@ public struct SpeedTest {
         }
     }
 
-    private func measure(upload: Bool, _ update: (Double, Double) -> Void) async throws -> (Double, SpeedRange?) {
+    private func measure(_ endpoint: TestEndpoint, upload: Bool, _ update: (Double, Double) -> Void) async throws -> (Double, SpeedRange?) {
         let counter = ByteCounter()
         var workers: [StreamWorker] = []
         defer { workers.forEach { $0.stop() } }
         func addStreams(_ count: Int, stagger: Double) {
             for i in 0..<count {
-                let worker = StreamWorker(upload: upload, counter: counter)
+                let worker = StreamWorker(endpoint, upload: upload, counter: counter)
                 workers.append(worker)
                 worker.start(after: Double(i) * stagger)
             }
@@ -136,9 +178,10 @@ public struct SpeedTest {
             if elapsed >= phaseSeconds { break }
             update(elapsed / phaseSeconds, meter.shown)
 
-            if workers.allSatisfy({ $0.failure != nil }) {
-                throw SpeedTestError(message: workers.compactMap(\.failure).first ?? "The connection failed.")
-            }
+            // With some streams refused, the rest would report a speed that is too low.
+            let failures = workers.compactMap(\.failure)
+            if let limited = failures.first(where: { $0.retryAfter != nil }) { throw limited }
+            if failures.count == workers.count { throw failures[0] }
             // Fast links need more parallel connections to fill.
             if workers.count == Self.streams && elapsed >= 0.5 && rate >= 400 {
                 addStreams(4, stagger: 0)
@@ -148,6 +191,124 @@ public struct SpeedTest {
         }
         guard counter.value > 0 else {
             throw SpeedTestError(message: upload ? "No data could be uploaded." : "No data was downloaded.")
+        }
+        return (meter.average, meter.range)
+    }
+
+    /// The live figures are running averages, so there is no lowest or peak speed to report.
+    /// The macOS network test has no jitter figure, so ping and jitter are measured first, with the small file it uses itself.
+    private func runApple(_ onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
+        var progress = TestProgress()
+        progress.server = "Apple"
+        progress.phaseSeconds = phaseSeconds
+        onProgress(progress)
+        let small = URL(string: "https://mensura.cdn-apple.com/api/v1/gm/small")!
+        try await measurePing(TestEndpoint(name: "Apple", ping: small, download: small, upload: small)) { ping, jitter, _, fraction in
+            progress.pingMs = ping
+            progress.jitterMs = jitter
+            progress.fraction = fraction
+            onProgress(progress)
+        }
+
+        let test = AppleTest()
+        defer { test.stop() }
+        try test.start(phaseSeconds: phaseSeconds)
+        progress.phase = .download
+        progress.fraction = 0
+        var glide = Glide()
+        let start = Date()
+        var phaseStart = start
+        while test.isRunning {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            guard Date().timeIntervalSince(start) < phaseSeconds * 2 + 20 else {
+                throw SpeedTestError(message: "Apple's network test did not finish.")
+            }
+            let live = test.live ?? (0, 0)
+            if progress.phase == .download && live.upload > 0 {
+                progress.downloadMbps = live.download
+                progress.fraction = 1
+                onProgress(progress)
+                (progress.phase, glide, phaseStart) = (.upload, Glide(), Date())
+            }
+            let elapsed = Date().timeIntervalSince(phaseStart)
+            let rate = progress.phase == .download ? live.download : live.upload
+            glide.move(to: rate, step: 0.05)
+            progress.fraction = min(1, elapsed / phaseSeconds)
+            if progress.phase == .download { progress.downloadMbps = glide.value } else { progress.uploadMbps = glide.value }
+            onProgress(progress)
+        }
+        let result = try test.finish()
+        progress.downloadMbps = result.dl_throughput / 1e6
+        progress.uploadMbps = result.ul_throughput / 1e6
+        return finish(&progress, onProgress)
+    }
+
+    private func runMLab(_ onProgress: @escaping (TestProgress) -> Void) async throws -> TestProgress {
+        var progress = TestProgress()
+        progress.server = "M-Lab"
+        progress.phaseSeconds = phaseSeconds
+        onProgress(progress)
+        var failure: Error = SpeedTestError(message: "M-Lab has no test server available right now.")
+        for server in try await NDTStream.nearest() {
+            guard let download = server.urls["wss:///ndt/v7/download"].flatMap(URL.init),
+                  let upload = server.urls["wss:///ndt/v7/upload"].flatMap(URL.init) else { continue }
+            if let city = server.location?.city, !city.isEmpty { progress.server = "M-Lab (\(city))" }
+            do {
+                progress.phase = .download
+                (progress.downloadMbps, progress.downloadRange) = try await stream(download, upload: false) { fraction, mbps, latency in
+                    progress.fraction = fraction
+                    progress.downloadMbps = mbps
+                    progress.pingMs = latency?.ping
+                    progress.jitterMs = latency?.jitter
+                    onProgress(progress)
+                }
+                progress.phase = .upload
+                progress.fraction = 0
+                (progress.uploadMbps, progress.uploadRange) = try await stream(upload, upload: true) { fraction, mbps, _ in
+                    progress.fraction = fraction
+                    progress.uploadMbps = mbps
+                    onProgress(progress)
+                }
+                return finish(&progress, onProgress)
+            } catch {
+                try Task.checkCancellation()
+                failure = error
+            }
+        }
+        throw failure
+    }
+
+    private func finish(_ progress: inout TestProgress, _ onProgress: (TestProgress) -> Void) -> TestProgress {
+        progress.phase = .done
+        progress.fraction = 1
+        onProgress(progress)
+        return progress
+    }
+
+    private func stream(_ url: URL, upload: Bool,
+                        _ update: (Double, Double, (ping: Double, jitter: Double)?) -> Void) async throws -> (Double, SpeedRange?) {
+        let stream = NDTStream(url: url, upload: upload)
+        defer { stream.stop() }
+        let asked = Date()
+        while !stream.isOpen {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            if stream.isClosed || Date().timeIntervalSince(asked) > 10 {
+                throw SpeedTestError(message: "M-Lab's test server did not accept the connection.")
+            }
+        }
+        var meter = ThroughputMeter(duration: phaseSeconds, warmup: warmupSeconds)
+        let start = DispatchTime.now().uptimeNanoseconds
+        var elapsed = 0.0
+        // The server ends the test itself after about 10 seconds.
+        while elapsed < phaseSeconds && !stream.isClosed {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+            if stream.isClosed { break }
+            _ = meter.tick(elapsed: elapsed, bytes: stream.counter.value)
+            update(min(1, elapsed / phaseSeconds), meter.shown, stream.latency)
+        }
+        guard stream.counter.value > 0, elapsed >= phaseSeconds * 0.8 else {
+            throw SpeedTestError(message: "The connection to M-Lab's test server was lost.")
         }
         return (meter.average, meter.range)
     }
@@ -184,14 +345,26 @@ func jitter(_ values: [Double]) -> Double {
     return zip(values, values.dropFirst()).map { abs($1 - $0) }.reduce(0, +) / Double(values.count - 1)
 }
 
+/// Follows a value that jumps between readings, without the lurches.
+struct Glide {
+    private(set) var value = 0.0
+    private var settling = 0.0
+
+    mutating func move(to target: Double, step: Double) {
+        let gain = 1 - exp(-step / 0.25)
+        settling += (target - settling) * gain
+        value += (settling - value) * gain
+    }
+}
+
 /// Averages throughput after the warm-up, with a smoothed value for live display.
 struct ThroughputMeter {
     let duration: Double
     let warmup: Double
     private(set) var average = 0.0
     /// The live speed for display: `tick`'s estimate with the lurches between readings taken out.
-    private(set) var shown = 0.0
-    private var settling = 0.0
+    var shown: Double { glide.value }
+    private var glide = Glide()
     /// The slowest and fastest half second or so since the warm-up.
     private(set) var range: SpeedRange?
     private var smoothed = 0.0
@@ -210,9 +383,7 @@ struct ThroughputMeter {
         if elapsed >= warmup {
             range = SpeedRange(lowest: min(range?.lowest ?? smoothed, smoothed), peak: max(range?.peak ?? smoothed, smoothed))
         }
-        let gain = 1 - exp(-step / 0.25)
-        settling += (rate - settling) * gain
-        shown += (settling - shown) * gain
+        glide.move(to: rate, step: step)
         return rate
     }
 
@@ -236,7 +407,7 @@ struct ThroughputMeter {
     }
 }
 
-private final class ByteCounter {
+final class ByteCounter {
     private let lock = NSLock()
     private var total: Int64 = 0
     var value: Int64 { lock.withLock { total } }
@@ -262,8 +433,8 @@ private final class TimingDelegate: NSObject, URLSessionTaskDelegate {
 
 /// One connection that transfers data back to back until stopped. Each worker has its
 /// own session, otherwise HTTP/2 would put every stream on a single connection.
-private final class StreamWorker: NSObject, URLSessionDataDelegate {
-    private static let uploadBody: Data = {
+final class StreamWorker: NSObject, URLSessionDataDelegate {
+    static let uploadBody: Data = {
         // Incompressible, so nothing on the path can inflate the result.
         var generator = SystemRandomNumberGenerator()
         let block = Data((0..<8192).flatMap { _ in withUnsafeBytes(of: generator.next() as UInt64) { Array($0) } })
@@ -272,21 +443,23 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
         return body
     }()
 
+    private let endpoint: TestEndpoint
     private let upload: Bool
     private let counter: ByteCounter
     private let queue: OperationQueue
     private var session: URLSession!
     private let lock = NSLock()
     private var stopped = false
-    private var failureMessage: String?
+    private var failureError: SpeedTestError?
     private var status = 0
     private var retryAfter: Double?
     private var rateRetries = 0
     private var errorRetries = 0
 
-    var failure: String? { lock.withLock { failureMessage } }
+    var failure: SpeedTestError? { lock.withLock { failureError } }
 
-    init(upload: Bool, counter: ByteCounter) {
+    init(_ endpoint: TestEndpoint, upload: Bool, counter: ByteCounter) {
+        self.endpoint = endpoint
         self.upload = upload
         self.counter = counter
         queue = OperationQueue()
@@ -301,12 +474,12 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
             lock.withLock {
                 guard !stopped else { return }
                 if upload {
-                    var request = URLRequest(url: URL(string: SpeedTest.base + "/__up")!)
+                    var request = URLRequest(url: endpoint.upload)
                     request.httpMethod = "POST"
                     request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    session.uploadTask(with: request, from: Self.uploadBody).resume()
+                    session.uploadTask(with: request, from: Self.uploadBody.prefix(endpoint.uploadBytes)).resume()
                 } else {
-                    session.dataTask(with: URL(string: SpeedTest.base + "/__down?bytes=75000000")!).resume()
+                    session.dataTask(with: endpoint.download).resume()
                 }
             }
         }
@@ -341,14 +514,14 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
         status = 0
         if let error {
             errorRetries += 1
-            errorRetries <= 2 ? start(after: 0.05) : fail(error.localizedDescription)
+            errorRetries <= 2 ? start(after: 0.05) : fail(SpeedTestError(message: error.localizedDescription))
         } else if finishedStatus == 429 || finishedStatus == 503 {
             rateRetries += 1
             rateRetries <= 2
                 ? start(after: Double(rateRetries) * 0.4)
-                : fail(rateLimitMessage(retryAfter: retryAfter))
+                : fail(rateLimitError(retryAfter))
         } else if finishedStatus >= 400 {
-            fail("The speed test server replied with HTTP \(finishedStatus).")
+            fail(SpeedTestError(message: "The speed test server replied with HTTP \(finishedStatus)."))
         } else {
             rateRetries = 0
             errorRetries = 0
@@ -356,7 +529,11 @@ private final class StreamWorker: NSObject, URLSessionDataDelegate {
         }
     }
 
-    private func fail(_ message: String) { lock.withLock { failureMessage = message } }
+    private func fail(_ error: SpeedTestError) { lock.withLock { failureError = error } }
+}
+
+func rateLimitError(_ retryAfter: Double?) -> SpeedTestError {
+    SpeedTestError(message: rateLimitMessage(retryAfter: retryAfter), retryAfter: retryAfter ?? 300)
 }
 
 /// Cloudflare says how long a connection has to wait once it has used its allowance, often close to an hour.

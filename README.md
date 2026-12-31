@@ -16,8 +16,14 @@ Version 1.0.0 did not have this, so replace it by hand once.
 
 ## Privacy
 
-Usage history stays on your Mac. The app contacts speed.cloudflare.com when you run a speed test, and GitHub to
-check for updates, which you can turn off in Settings.
+Usage history stays on your Mac. The app contacts GitHub to check for updates, which you can turn off in Settings, and
+a speed test service when you run a test:
+
+- **Automatic** starts with Cloudflare. If that fails, it uses the network test built into macOS, which contacts Apple,
+  and then the nearest public [LibreSpeed](https://librespeed.org) server.
+- **M-Lab** publishes every result with your public IP address, so the app asks before the first test. It measures a
+  single connection, which reads low on fast lines. Once you have agreed, Automatic can also use it as a last resort.
+
 Choose how long a test runs in Settings. On a fast connection a Quick test can use 2 GB or more, Standard 3.5 GB
 and Extended 7 GB.
 

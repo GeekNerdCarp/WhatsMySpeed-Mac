@@ -47,6 +47,18 @@ extension MeterLayout: Named {
     }
 }
 
+extension TestService: Named {
+    var title: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .cloudflare: return "Cloudflare"
+        case .apple: return "Apple"
+        case .librespeed: return "LibreSpeed"
+        case .mlab: return "M-Lab (publishes your IP address)"
+        }
+    }
+}
+
 extension TestLength: Named {
     var title: String { "\(rawValue.capitalized) (\(Int(phaseSeconds)) seconds each way)" }
 }

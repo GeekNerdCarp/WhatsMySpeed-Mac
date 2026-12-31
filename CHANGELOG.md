@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Speed tests have backups. When Cloudflare is busy or limits requests, the test moves on to Apple's network test, then
+  to the nearest LibreSpeed server. Pick one service yourself in Settings or from Speed Test Service in the menu.
+- M-Lab is available too. It publishes your IP address with each result, so the app asks before the first test.
+
 ## 1.2.0
 
 - Eight new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Scoreboard, Test Bench, Fiber,

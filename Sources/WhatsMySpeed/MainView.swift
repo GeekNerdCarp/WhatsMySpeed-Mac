@@ -67,7 +67,7 @@ struct SpeedTestView: View {
     private var status: String {
         guard model.isTesting else {
             return model.progress.map { "Tested with \($0.server)" }
-                ?? model.testLength.note
+                ?? model.config.testService.note(model.testLength)
         }
         switch model.progress?.phase {
         case .download: return "Testing download…"
@@ -228,6 +228,7 @@ struct SettingsView: View {
                 }
             }
             Section("App") {
+                choice("Speed Test service", $model.config.testService)
                 choice("Speed Test length", $model.config.testLength)
                 choice("Speed Test theme", $model.config.windowDesign)
                 choice("Appearance", $model.config.theme)
@@ -270,7 +271,7 @@ struct AboutView: View {
                 .frame(maxWidth: 340)
                 .padding(.top, 8)
             Link("Original project on GitHub", destination: URL(string: "https://github.com/theshubh77/WhatsMySpeed")!)
-            Text("Usage history stays on this Mac. The app contacts speed.cloudflare.com when you run a speed test, and GitHub to check for updates.")
+            Text("Usage history stays on this Mac. The app contacts the speed test service when you run a test, and GitHub to check for updates. Only M-Lab publishes your results, and the app asks before using it.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
