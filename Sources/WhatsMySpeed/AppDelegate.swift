@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let speedLine = NSMenuItem()
     private let todayLine = NSMenuItem()
     private var window: NSWindow?
+    private var themeWindow: ThemeWindow?
     private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -77,6 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         })
         addSubmenu("Connection", to: menu, items: connectionItems())
+        addSubmenu("Speed Test Theme", to: menu, items: WindowDesign.allCases.map { design in
+            ActionItem(design.title, checked: design == config.windowDesign) { [weak self] in
+                self?.model.config.windowDesign = design
+                self?.show(.test)
+            }
+        })
         menu.addItem(.separator())
         menu.addItem(ActionItem("Open at Login", checked: model.opensAtLogin) { [weak self] in
             guard let self else { return }
@@ -113,10 +120,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Window
 
+    /// One window shows at a time: the theme's for the speed test, the standard one for everything else.
     private func show(_ tab: Tab) {
         model.tab = tab
+        if tab == .test, model.config.windowDesign != .standard {
+            showTheme()
+            return
+        }
+        let previous = themeWindow?.isVisible == true ? themeWindow : nil
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model, open: { [weak self] in self?.show($0) })))
             window.title = "WhatsMySpeed"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
@@ -125,7 +138,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.window = window
         }
         NSApp.activate(ignoringOtherApps: true)
+        if let previous, let window { Self.center(window, on: previous) }
         window?.makeKeyAndOrderFront(nil)
+        previous?.close()
+    }
+
+    private func showTheme() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let themeWindow, themeWindow.design == model.config.windowDesign {
+            themeWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        let previous = [themeWindow, window].compactMap { $0 }.first { $0.isVisible }
+        let next = ThemeWindow(design: model.config.windowDesign, model: model) { [weak self] in self?.show($0) }
+        if let previous { Self.center(next, on: previous) } else { next.center() }
+        // The window appears once its page has loaded. Closing it frees the page's memory.
+        NotificationCenter.default.addObserver(self, selector: #selector(themeWindowClosed),
+                                               name: NSWindow.willCloseNotification, object: next)
+        let old = themeWindow
+        themeWindow = next
+        old?.close()
+        window?.orderOut(nil)
+    }
+
+    @objc private func themeWindowClosed(_ notification: Notification) {
+        if notification.object as? NSWindow === themeWindow { themeWindow = nil }
+    }
+
+    private static func center(_ window: NSWindow, on other: NSWindow) {
+        window.setFrameOrigin(NSPoint(x: other.frame.midX - window.frame.width / 2,
+                                      y: other.frame.midY - window.frame.height / 2))
     }
 
     /// Never shown for a menu bar app, but it provides the standard shortcuts.

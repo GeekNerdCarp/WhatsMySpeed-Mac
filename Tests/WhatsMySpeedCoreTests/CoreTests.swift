@@ -68,6 +68,7 @@ final class CoreTests: XCTestCase {
         config.labelStyle = .words
         config.layout = .compact
         config.theme = .dark
+        config.windowDesign = .fiber
         config.widgetColor = .rose
         config.historyEnabled = false
         for child in Mirror(reflecting: config).children {

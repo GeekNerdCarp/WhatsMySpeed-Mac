@@ -30,6 +30,8 @@ ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sp
 for extra in XPCServices Headers PrivateHeaders Modules; do rm -rf "$FW/$extra" "$FW/Versions/B/$extra"; done
 install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/WhatsMySpeed"
 cp LICENSE "$APP/Contents/Resources/"
+mkdir "$APP/Contents/Resources/Themes"
+cp Themes/*.html Themes/FONT-LICENSES.txt "$APP/Contents/Resources/Themes/"
 swift make-icon.swift assets/logo.svg build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf build/AppIcon.iconset

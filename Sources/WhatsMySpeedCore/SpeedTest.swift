@@ -122,20 +122,20 @@ public struct SpeedTest {
         var meter = ThroughputMeter(duration: phaseSeconds, warmup: warmupSeconds)
         let start = DispatchTime.now().uptimeNanoseconds
         while true {
-            try await Task.sleep(nanoseconds: 150_000_000)
+            try await Task.sleep(nanoseconds: 50_000_000)
             let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
             let bytes = counter.value
-            let shown = meter.tick(elapsed: elapsed, bytes: bytes)
+            let rate = meter.tick(elapsed: elapsed, bytes: bytes)
             if elapsed >= phaseSeconds { break }
-            update(elapsed / phaseSeconds, shown)
+            update(elapsed / phaseSeconds, meter.shown)
 
             if workers.allSatisfy({ $0.failure != nil }) {
                 throw SpeedTestError(message: workers.compactMap(\.failure).first ?? "The connection failed.")
             }
             // Fast links need more parallel connections to fill.
-            if workers.count == Self.streams && elapsed >= 0.5 && shown >= 400 {
+            if workers.count == Self.streams && elapsed >= 0.5 && rate >= 400 {
                 addStreams(4, stagger: 0)
-            } else if workers.count == Self.streams + 4 && elapsed >= 0.9 && shown >= 2000 {
+            } else if workers.count == Self.streams + 4 && elapsed >= 0.9 && rate >= 2000 {
                 addStreams(4, stagger: 0)
             }
         }
@@ -182,6 +182,9 @@ struct ThroughputMeter {
     let duration: Double
     let warmup: Double
     private(set) var average = 0.0
+    /// The live speed for display: `tick`'s estimate with the lurches between readings taken out.
+    private(set) var shown = 0.0
+    private var settling = 0.0
     private var smoothed = 0.0
     private var lastElapsed = 0.0
     private var lastBytes: Int64 = 0
@@ -194,9 +197,19 @@ struct ThroughputMeter {
 
     mutating func tick(elapsed: Double, bytes: Int64) -> Double {
         let step = elapsed - lastElapsed
+        let rate = estimate(elapsed: elapsed, bytes: bytes)
+        let gain = 1 - exp(-step / 0.25)
+        settling += (rate - settling) * gain
+        shown += (settling - shown) * gain
+        return rate
+    }
+
+    private mutating func estimate(elapsed: Double, bytes: Int64) -> Double {
+        let step = elapsed - lastElapsed
         if step > 0.01 {
             let instant = Double(bytes - lastBytes) * 8 / 1e6 / step
-            smoothed = smoothed == 0 ? instant : 0.25 * instant + 0.75 * smoothed
+            let keep = pow(0.75, step / 0.15)
+            smoothed = smoothed == 0 ? instant : (1 - keep) * instant + keep * smoothed
             lastElapsed = elapsed
             lastBytes = bytes
         }

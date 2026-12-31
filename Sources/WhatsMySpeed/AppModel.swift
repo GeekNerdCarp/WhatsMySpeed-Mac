@@ -10,6 +10,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var speed = SpeedSample()
     @Published private(set) var history: HistoryData
     @Published private(set) var progress: TestProgress?
+    /// Speeds seen during the current or last test, as [fraction of the phase, Mbps].
+    private(set) var downloadTrace: [[Double]] = []
+    private(set) var uploadTrace: [[Double]] = []
     @Published private(set) var testError: String?
     @Published private(set) var isTesting = false
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
@@ -90,11 +93,13 @@ final class AppModel: ObservableObject {
         guard !isTesting else { return }
         isTesting = true
         testError = nil
+        downloadTrace = []
+        uploadTrace = []
         progress = TestProgress()
         testTask = Task {
             do {
                 let result = try await SpeedTest().run { update in
-                    Task { @MainActor in if self.isTesting { self.progress = update } }
+                    Task { @MainActor in if self.isTesting { self.record(update) } }
                 }
                 progress = result
                 store.record(TestRun(date: Date(), pingMs: result.pingMs ?? 0, jitterMs: result.jitterMs ?? 0,
@@ -107,6 +112,12 @@ final class AppModel: ObservableObject {
             }
             isTesting = false
         }
+    }
+
+    private func record(_ update: TestProgress) {
+        if update.phase == .download, let mbps = update.downloadMbps { downloadTrace.append([update.fraction, mbps]) }
+        if update.phase == .upload, let mbps = update.uploadMbps { uploadTrace.append([update.fraction, mbps]) }
+        progress = update
     }
 
     func cancelTest() { testTask?.cancel() }

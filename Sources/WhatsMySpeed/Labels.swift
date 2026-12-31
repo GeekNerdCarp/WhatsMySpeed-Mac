@@ -47,6 +47,10 @@ extension MeterLayout: Named {
     }
 }
 
+extension WindowDesign: Named {
+    var title: String { rawValue.split(separator: "-").map(\.capitalized).joined(separator: " ") }
+}
+
 extension ThemeMode: Named {
     var title: String { rawValue.capitalized }
     var appearance: NSAppearance? {

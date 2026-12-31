@@ -7,6 +7,11 @@ public enum MeterLayout: String, Codable, CaseIterable {
     case stackedUp = "stacked_up", stackedDown = "stacked_down", inline, compact
 }
 public enum ThemeMode: String, Codable, CaseIterable { case system, dark, light }
+/// How the Speed Test window looks. Every case but standard has a page in Themes with the same name.
+public enum WindowDesign: String, Codable, CaseIterable {
+    case standard, grandTourer = "grand-tourer", saltFlats = "salt-flats", fieldGuide = "field-guide", scoreboard
+    case testBench = "test-bench", fiber, silicon, clearShell = "clear-shell"
+}
 public enum MeterColor: String, Codable, CaseIterable { case auto, brand, cyan, lime, amber, rose }
 
 public enum SpeedScale: String, Codable, CaseIterable {
@@ -40,6 +45,7 @@ public struct Config: Codable, Equatable {
     public var labelStyle = LabelStyle.arrows
     public var layout = MeterLayout.stackedUp
     public var theme = ThemeMode.system
+    public var windowDesign = WindowDesign.standard
     public var widgetColor = MeterColor.auto
     public var historyEnabled = true
 
@@ -48,6 +54,7 @@ public struct Config: Codable, Equatable {
         case speedDecimals = "speed_decimals", sampleRateSec = "sample_rate_sec"
         case networkAdapter = "network_adapter", networkAdapterName = "network_adapter_name"
         case labelStyle = "label_style", layout, theme, widgetColor = "widget_color"
+        case windowDesign = "window_design"
         case historyEnabled = "history_enabled"
     }
 
@@ -70,6 +77,7 @@ public struct Config: Codable, Equatable {
         labelStyle = read(.labelStyle, labelStyle)
         layout = read(.layout, layout)
         theme = read(.theme, theme)
+        windowDesign = read(.windowDesign, windowDesign)
         widgetColor = read(.widgetColor, widgetColor)
         historyEnabled = read(.historyEnabled, historyEnabled)
     }

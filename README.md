@@ -46,5 +46,6 @@ swift test
 - Original app by [Shubham Bhamare](https://github.com/theshubh77/WhatsMySpeed), MIT License. This port is not affiliated with it.
 - Updates use [Sparkle](https://sparkle-project.org), MIT License.
 - Icon based on `andrsrxn:wifi-in-out` by [Andrés Raxón](https://github.com/andrsrxn/icons), MIT License.
+- Fonts in the speed test themes: SIL Open Font License, see [FONT-LICENSES.txt](Themes/FONT-LICENSES.txt).
 
 Released under the [MIT License](LICENSE).

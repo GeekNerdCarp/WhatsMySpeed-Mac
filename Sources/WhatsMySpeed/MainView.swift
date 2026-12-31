@@ -3,9 +3,10 @@ import WhatsMySpeedCore
 
 struct MainView: View {
     @ObservedObject var model: AppModel
+    let open: (Tab) -> Void
 
     var body: some View {
-        TabView(selection: $model.tab) {
+        TabView(selection: Binding(get: { model.tab }, set: open)) {
             SpeedTestView(model: model)
                 .tabItem { Label("Speed Test", systemImage: "gauge.with.needle") }.tag(Tab.test)
             HistoryView(model: model)
@@ -215,6 +216,7 @@ struct SettingsView: View {
                 }
             }
             Section("App") {
+                choice("Speed Test theme", $model.config.windowDesign)
                 choice("Appearance", $model.config.theme)
                 Toggle("Open at login", isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
                 if let error = model.loginError {

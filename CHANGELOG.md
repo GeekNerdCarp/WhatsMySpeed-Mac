@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Eight new looks for the Speed Test window: Grand Tourer, Salt Flats, Field Guide, Scoreboard, Test Bench, Fiber,
+  Silicon and Clear Shell. Pick one in Settings or from Speed Test Theme in the menu.
+- The live speed during a test moves smoothly instead of jumping between readings.
+
 ## 1.1.0
 
 - WhatsMySpeed now updates itself. It checks once a day, or whenever you choose Check for Updates from its menu.
